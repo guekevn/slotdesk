@@ -10,6 +10,7 @@ const TABS = [
   { href: "/dashboard/team", key: "team" },
   { href: "/dashboard/services", key: "services" },
   { href: "/dashboard/hours", key: "hours" },
+  { href: "/dashboard/settings", key: "settings" },
 ] as const;
 
 type TabHref = (typeof TABS)[number]["href"];

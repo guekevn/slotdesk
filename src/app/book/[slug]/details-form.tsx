@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { Turnstile } from "@/components/turnstile";
 import { Button, Field, FormError } from "@/components/ui";
 import type { Dictionary } from "@/i18n";
 import { createBooking, type BookState } from "./actions";
@@ -14,6 +15,7 @@ export function DetailsForm({
   payNow = false,
   backHref,
   t,
+  locale,
 }: {
   slug: string;
   service: string;
@@ -22,6 +24,7 @@ export function DetailsForm({
   payNow?: boolean;
   backHref: string;
   t: Dictionary["book"];
+  locale: string;
 }) {
   const [state, action, pending] = useActionState<BookState, FormData>(createBooking, { error: null });
 
@@ -34,6 +37,7 @@ export function DetailsForm({
       <Field label={t.name} name="name" autoComplete="name" required />
       <Field label={t.email} name="email" type="email" autoComplete="email" required />
       <Field label={t.phone} name="phone" type="tel" autoComplete="tel" />
+      <Turnstile language={locale} />
       <FormError message={state.error} />
       {state.taken ? (
         <Link href={backHref} className="text-sm font-medium underline">

@@ -63,7 +63,7 @@ export const id: Dictionary = {
     loading: "Memuat undangan…",
   },
   dash: {
-    tabs: { bookings: "Booking", team: "Tim", services: "Layanan", hours: "Jam kerja" },
+    tabs: { bookings: "Booking", team: "Tim", services: "Layanan", hours: "Jam kerja", settings: "Pengaturan" },
     youAre: "Kamu",
     loading: "Memuat dashboard…",
     businesses: "Bisnis kamu",
@@ -173,6 +173,20 @@ export const id: Dictionary = {
     errDeposit: "Gunakan bilangan bulat dari 0 sampai 100.",
     errDepositOwner: "Hanya pemilik yang bisa mengubah DP.",
   },
+  settings: {
+    title: "Pengaturan bisnis",
+    ownerOnly: "Hanya pemilik yang bisa mengubah pengaturan ini.",
+    name: "Nama bisnis",
+    timezone: "Zona waktu",
+    timezoneHelp: "Jam kerja dan jam booking memakai zona waktu ini.",
+    currency: "Mata uang",
+    currencyHelp: "Mengganti mata uang tidak mengonversi harga yang sudah kamu isi.",
+    save: "Simpan pengaturan",
+    errName: "Nama bisnis harus 2 sampai 80 karakter.",
+    errTimezone: "Pilih zona waktu dari daftar.",
+    errCurrency: "Pilih mata uang dari daftar.",
+    errOwner: "Hanya pemilik yang bisa mengubah pengaturan.",
+  },
   hours: {
     intro: "Jam mengikuti zona waktu bisnis ({tz}). Pelanggan hanya bisa booking di dalam jam ini.",
     you: "{name} (kamu)",
@@ -220,6 +234,7 @@ export const id: Dictionary = {
     errTaken: "Maaf, jam ini baru saja dibooking orang lain. Silakan pilih jam lain.",
     errLimit: "Email ini sudah punya 3 booking yang akan datang di sini. Batalkan salah satu dulu.",
     errGeneric: "Booking gagal dibuat. Silakan coba lagi.",
+    errBot: "Konfirmasi dulu bahwa kamu bukan robot, lalu coba lagi.",
     errNoPayments: "Pembayaran online belum disiapkan untuk bisnis ini. Silakan hubungi mereka langsung.",
   },
   booking: {

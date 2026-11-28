@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { anon, localDate, setUpShop } from "./support/shop";
+import { anon, hasServerKey, localDate, server, setUpShop } from "./support/shop";
 import { hasSupabase } from "./support/supabase";
 
 test.describe("deposits (database)", () => {
-  test.skip(!hasSupabase, "needs a real Supabase project");
+  test.skip(!hasSupabase || !hasServerKey, "needs Supabase and SUPABASE_SECRET_KEY (bookings are server-only)");
 
   test("a deposit booking holds the slot, cannot be confirmed by clients, and is released on cancel", async () => {
     const { slug, serviceId, owner, staff, businessId } = await setUpShop("deposit");
@@ -34,7 +34,7 @@ test.describe("deposits (database)", () => {
     const before = await slots();
     const slot = before[0].starts_at;
 
-    const { data: token, error } = await anon().rpc("create_booking", {
+    const { data: token, error } = await server().rpc("create_booking", {
       p_slug: slug,
       p_service_id: serviceId,
       p_staff_id: staff.userId,

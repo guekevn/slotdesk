@@ -21,3 +21,6 @@ export function timeToMinutes(value: string): number | null {
 
 /** Display order Monday..Sunday; values follow JS/Postgres (0 = Sunday). Labels come from the dictionary. */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;
+
+/** Currencies offered in settings (all two-decimal in Stripe). */
+export const CURRENCIES = ["USD", "EUR", "GBP", "AUD", "CAD", "SGD", "IDR"] as const;

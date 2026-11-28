@@ -1,5 +1,5 @@
 import { expect, test, type Browser } from "@playwright/test";
-import { anon, localDate, setUpShop } from "./support/shop";
+import { anon, hasServerKey, localDate, server, setUpShop } from "./support/shop";
 import { hasSupabase, TEST_PASSWORD } from "./support/supabase";
 
 async function logIn(browser: Browser, email: string, next: string) {
@@ -19,7 +19,7 @@ async function book(slug: string, serviceId: string, staffId: string, date: stri
     p_date: date,
     p_staff_id: staffId,
   });
-  const { error } = await anon().rpc("create_booking", {
+  const { error } = await server().rpc("create_booking", {
     p_slug: slug,
     p_service_id: serviceId,
     p_staff_id: staffId,
@@ -32,7 +32,7 @@ async function book(slug: string, serviceId: string, staffId: string, date: stri
 }
 
 test.describe("bookings dashboard", () => {
-  test.skip(!hasSupabase, "needs a real Supabase project");
+  test.skip(!hasSupabase || !hasServerKey, "needs Supabase and SUPABASE_SECRET_KEY (bookings are server-only)");
 
   test("owner sees the overview and manages any booking; staff only their own", async ({ browser }) => {
     const { slug, serviceId, owner, staff } = await setUpShop("dash");

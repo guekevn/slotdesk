@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { anon, localDate, setUpShop } from "./support/shop";
+import { anon, hasServerKey, localDate, server, setUpShop } from "./support/shop";
 import { hasSupabase, signUpUser } from "./support/supabase";
 
 async function firstSlot(slug: string, serviceId: string, staffId: string, daysAhead: number, index = 0) {
@@ -13,7 +13,7 @@ async function firstSlot(slug: string, serviceId: string, staffId: string, daysA
 }
 
 async function bookAs(slug: string, serviceId: string, staffId: string, startsAt: string) {
-  const { data: token, error } = await anon().rpc("create_booking", {
+  const { data: token, error } = await server().rpc("create_booking", {
     p_slug: slug,
     p_service_id: serviceId,
     p_staff_id: staffId,
@@ -26,7 +26,7 @@ async function bookAs(slug: string, serviceId: string, staffId: string, startsAt
 }
 
 test.describe("managing bookings (database)", () => {
-  test.skip(!hasSupabase, "needs a real Supabase project");
+  test.skip(!hasSupabase || !hasServerKey, "needs Supabase and SUPABASE_SECRET_KEY (bookings are server-only)");
 
   test("status changes follow the rules and the roles", async () => {
     const { slug, serviceId, owner, staff, businessId } = await setUpShop("status");

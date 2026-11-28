@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { anon, localDate, setUpShop } from "./support/shop";
+import { anon, hasServerKey, localDate, server, setUpShop } from "./support/shop";
 import { hasSupabase, signUpUser } from "./support/supabase";
 
 const book = (slug: string, serviceId: string, staffId: string | null, startsAt: string, n: number) =>
-  anon().rpc("create_booking", {
+  server().rpc("create_booking", {
     p_slug: slug,
     p_service_id: serviceId,
     p_staff_id: staffId,
@@ -13,7 +13,7 @@ const book = (slug: string, serviceId: string, staffId: string | null, startsAt:
   });
 
 test.describe("booking engine (database)", () => {
-  test.skip(!hasSupabase, "needs a real Supabase project");
+  test.skip(!hasSupabase || !hasServerKey, "needs Supabase and SUPABASE_SECRET_KEY (bookings are server-only)");
 
   test("10 customers racing for one slot: exactly one wins", async () => {
     const { slug, serviceId, staff } = await setUpShop("race");
@@ -143,7 +143,7 @@ test.describe("booking engine (database)", () => {
     const results = [];
     for (const i of [0, 2, 4, 6]) {
       results.push(
-        await anon().rpc("create_booking", {
+        await server().rpc("create_booking", {
           p_slug: slug,
           p_service_id: serviceId,
           p_staff_id: staff.userId,
@@ -155,5 +155,32 @@ test.describe("booking engine (database)", () => {
     }
     expect(results.slice(0, 3).every((r) => !r.error)).toBe(true);
     expect(results[3].error?.message).toMatch(/too many upcoming bookings/);
+  });
+});
+
+test.describe("bot protection (database)", () => {
+  test.skip(!hasSupabase, "needs a real Supabase project");
+
+  test("browsers cannot create bookings directly, only our server can", async () => {
+    const { slug, serviceId, staff } = await setUpShop("bots");
+    const { data: slots } = await anon().rpc("get_available_slots", {
+      p_slug: slug,
+      p_service_id: serviceId,
+      p_date: localDate(2),
+      p_staff_id: staff.userId,
+    });
+    const args = {
+      p_slug: slug,
+      p_service_id: serviceId,
+      p_staff_id: staff.userId,
+      p_starts_at: (slots as { starts_at: string }[])[0].starts_at,
+      p_name: "Bot",
+      p_email: "bot@example.com",
+    };
+    // With only the public key (anonymous or logged in) the API refuses.
+    const { error: anonError } = await anon().rpc("create_booking", args);
+    expect(anonError?.code).toBe("42501");
+    const { error: userError } = await staff.client.rpc("create_booking", args);
+    expect(userError?.code).toBe("42501");
   });
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { localDate, setUpShop } from "./support/shop";
+import { hasServerKey, localDate, setUpShop } from "./support/shop";
 import { hasSupabase } from "./support/supabase";
 
 function dayLabel(date: string) {
@@ -39,7 +39,7 @@ test("unknown booking pages show the not-found page", async ({ page }) => {
 });
 
 test.describe("public booking page", () => {
-  test.skip(!hasSupabase, "needs a real Supabase project");
+  test.skip(!hasSupabase || !hasServerKey, "needs Supabase and SUPABASE_SECRET_KEY (bookings are server-only)");
 
   test("a customer books without an account; a second customer on the same time is told it is gone", async ({
     browser,

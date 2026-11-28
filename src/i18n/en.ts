@@ -63,7 +63,7 @@ export const en = {
     loading: "Loading invitation…",
   },
   dash: {
-    tabs: { bookings: "Bookings", team: "Team", services: "Services", hours: "Hours" },
+    tabs: { bookings: "Bookings", team: "Team", services: "Services", hours: "Hours", settings: "Settings" },
     youAre: "You are",
     loading: "Loading dashboard…",
     businesses: "Your businesses",
@@ -173,6 +173,20 @@ export const en = {
     errDeposit: "Use a whole number from 0 to 100.",
     errDepositOwner: "Only owners can change the deposit.",
   },
+  settings: {
+    title: "Business settings",
+    ownerOnly: "Only the owner can change these settings.",
+    name: "Business name",
+    timezone: "Time zone",
+    timezoneHelp: "Working hours and booking times use this time zone.",
+    currency: "Currency",
+    currencyHelp: "Changing the currency does not convert prices you already entered.",
+    save: "Save settings",
+    errName: "Business name must be 2 to 80 characters.",
+    errTimezone: "Choose a time zone from the list.",
+    errCurrency: "Choose a currency from the list.",
+    errOwner: "Only owners can change settings.",
+  },
   hours: {
     intro: "Times are in the business time zone ({tz}). Customers can only book inside these hours.",
     you: "{name} (you)",
@@ -220,6 +234,7 @@ export const en = {
     errTaken: "Sorry, someone just booked this time. Please pick another one.",
     errLimit: "This email already has 3 upcoming bookings here. Cancel one first.",
     errGeneric: "We could not make this booking. Please try again.",
+    errBot: "Please confirm you are not a robot, then try again.",
     errNoPayments: "Online payment is not set up for this business yet. Please contact them directly.",
   },
   booking: {

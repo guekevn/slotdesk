@@ -11,6 +11,13 @@ export function localDate(days: number) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(Date.now() + days * 86_400_000));
 }
 
+/** What our Next.js server uses to create bookings (secret key). Tests that book need it. */
+export const hasServerKey = (process.env.SUPABASE_SECRET_KEY ?? "").length > 20;
+export const server = () =>
+  createClient(supabaseUrl, process.env.SUPABASE_SECRET_KEY ?? "", {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
 /** A client with no login: what a customer on the public page has. */
 export const anon = () =>
   createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false } });
