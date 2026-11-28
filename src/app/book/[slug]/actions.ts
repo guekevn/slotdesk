@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { BookingView } from "@/lib/booking";
 import { getDictionary } from "@/i18n/server";
+import { sendBookingConfirmation } from "@/lib/booking-email";
 import { paymentsConfigured, startCheckout } from "@/lib/payments";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -12,7 +13,8 @@ import { verifyTurnstile } from "@/lib/turnstile";
 export type BookState = { error: string | null; taken?: boolean };
 
 export async function createBooking(_prev: BookState, formData: FormData): Promise<BookState> {
-  const t = (await getDictionary()).t.book;
+  const { locale, t: dict } = await getDictionary();
+  const t = dict.book;
   const name = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const phone = String(formData.get("phone") ?? "").trim();
@@ -53,6 +55,14 @@ export async function createBooking(_prev: BookState, formData: FormData): Promi
     return { error: t.errGeneric };
   }
 
+  const admin = createAdminClient();
+  const { data: created } = await admin
+    .from("bookings")
+    .update({ locale })
+    .eq("manage_token", token)
+    .select("id, status")
+    .single();
+
   const { data: view } = await supabase.rpc("get_booking", { p_token: token });
   if ((view as BookingView | null)?.status === "pending_payment") {
     if (!paymentsConfigured()) {
@@ -64,5 +74,6 @@ export async function createBooking(_prev: BookState, formData: FormData): Promi
     const url = await startCheckout(token as string, origin);
     if (url) redirect(url);
   }
+  if (created?.status === "confirmed") await sendBookingConfirmation(created.id);
   redirect(`/booking/${token}`);
 }

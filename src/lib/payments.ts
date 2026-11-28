@@ -1,5 +1,6 @@
 // Stripe Checkout for booking deposits. Server-only (uses secret keys).
 import Stripe from "stripe";
+import { sendBookingConfirmation } from "./booking-email";
 import { createAdminClient } from "./supabase/admin";
 
 export const CHECKOUT_MINUTES = 30; // Stripe's minimum session lifetime; the DB holds the slot 45.
@@ -111,6 +112,7 @@ export async function syncCheckoutSession(sessionId: string) {
   });
   if (error) throw error;
   if (result === "slot_lost" || result === "cancelled") await refundBooking(bookingId);
+  if (result === "confirmed") await sendBookingConfirmation(bookingId);
   if (result === "already_paid" && paymentIntent) {
     // A second, different payment for the same booking (e.g. two tabs): give it back.
     const { data: bk } = await createAdminClient()
