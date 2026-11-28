@@ -8,12 +8,9 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       CI: true
-      # Placeholders: the build must not need real Supabase credentials.
-      NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,9 +20,39 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+
+      # A throwaway Supabase in Docker: every migration is applied from scratch,
+      # and tests never touch the real project.
+      - name: Start local Supabase
+        run: npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api < /dev/null
+
+      - name: Export local Supabase keys
+        run: |
+          npx supabase status -o json < /dev/null > supabase-status.json
+          node -e '
+            const s = JSON.parse(require("fs").readFileSync("supabase-status.json", "utf8"));
+            const pick = (...keys) => keys.map((k) => s[k]).find(Boolean);
+            const url = pick("API_URL");
+            const pub = pick("PUBLISHABLE_KEY", "ANON_KEY");
+            const secret = pick("SECRET_KEY", "SERVICE_ROLE_KEY");
+            if (!url || !pub || !secret) { console.error("Unexpected status keys:", Object.keys(s)); process.exit(1); }
+            const lines = [
+              `NEXT_PUBLIC_SUPABASE_URL=${url}`,
+              `NEXT_PUBLIC_SUPABASE_ANON_KEY=${pub}`,
+              `SUPABASE_SECRET_KEY=${secret}`,
+            ];
+            require("fs").appendFileSync(process.env.GITHUB_ENV, lines.join("\n") + "\n");
+            for (const v of [pub, secret]) console.log(`::add-mask::${v}`);
+          '
+          rm supabase-status.json
+
+      - name: Database advisors
+        run: npx supabase db advisors --level warn < /dev/null
+
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

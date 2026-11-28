@@ -10,6 +10,7 @@ const TABS = [
   { href: "/dashboard/team", key: "team" },
   { href: "/dashboard/services", key: "services" },
   { href: "/dashboard/hours", key: "hours" },
+  { href: "/dashboard/settings", key: "settings" },
 ] as const;
 
 type TabHref = (typeof TABS)[number]["href"];
@@ -77,13 +78,13 @@ export function DashboardShell({
         </nav>
       )}
 
-      <nav aria-label="Dashboard" className="flex gap-1 border-b border-zinc-200 dark:border-zinc-800">
+      <nav aria-label="Dashboard" className="-mx-6 flex gap-1 overflow-x-auto border-b border-zinc-200 px-6 dark:border-zinc-800">
         {TABS.map((tab) => (
           <Link
             key={tab.href}
             href={`${tab.href}?b=${current.slug}`}
             aria-current={tab.href === active ? "page" : undefined}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
+            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${
               tab.href === active
                 ? "border-zinc-900 text-zinc-900 dark:border-zinc-50 dark:text-zinc-50"
                 : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-50"

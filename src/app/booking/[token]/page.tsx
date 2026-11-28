@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { Button } from "@/components/ui";
 import { formatDateTime, formatTime, isUuid, type BookingView } from "@/lib/booking";
@@ -31,6 +32,8 @@ async function BookingDetails({
   searchParams: PageProps<"/booking/[token]">["searchParams"];
 }) {
   const [{ token }, sp, { locale, t }] = await Promise.all([params, searchParams, getDictionary()]);
+  // Request time only: the Stripe call below reads the clock before createClient() would.
+  await connection();
   const tb = t.booking;
 
   // Back from Stripe: confirm right away instead of waiting for the webhook.

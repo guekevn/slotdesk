@@ -212,6 +212,7 @@ async function Booking({ params, searchParams }: { params: Params; searchParams:
             time={chosenTime}
             payNow={biz.deposit_percent > 0}
             t={tb}
+            locale={locale}
             backHref={href({ service: service.id, staff: staffChoice, date })}
           />
         </Step>

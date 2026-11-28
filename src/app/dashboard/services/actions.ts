@@ -94,20 +94,3 @@ export async function setServiceActive(formData: FormData) {
     .eq("id", String(formData.get("service_id")));
   revalidatePath("/dashboard/services");
 }
-
-export type DepositState = { error: string | null; saved?: number };
-
-export async function setDeposit(_prev: DepositState, formData: FormData): Promise<DepositState> {
-  const t = (await getDictionary()).t.services;
-  const percent = Number(formData.get("deposit_percent"));
-  if (!Number.isInteger(percent) || percent < 0 || percent > 100) return { error: t.errDeposit };
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("businesses")
-    .update({ deposit_percent: percent })
-    .eq("id", String(formData.get("business_id")))
-    .select("id");
-  if (error || !data?.length) return { error: t.errDepositOwner };
-  revalidatePath("/dashboard/services");
-  return { error: null, saved: Date.now() };
-}
