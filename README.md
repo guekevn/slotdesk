@@ -26,7 +26,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 - [x] Stage 2: accounts, businesses, owner/staff roles, staff invitations
 - [x] Stage 3: services, staff assignments and weekly working hours
 - [x] Stage 4: public booking page (no customer account), no double bookings
-- [ ] Stage 5: dashboard and revenue
+- [x] Stage 5: bookings dashboard, status changes, revenue overview
 - [ ] Stage 6: Stripe deposits (test mode)
 - [ ] Stage 7: hardening, case study
 
@@ -59,6 +59,19 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 - Tested in `e2e/booking-db.spec.ts` (10 parallel requests for one slot: exactly 1 wins) and
   `e2e/booking-ui.spec.ts` (two customers in two browsers race for the same time).
 
+## Bookings dashboard (stage 5)
+- `/dashboard` opens on today's bookings: day navigation, "only mine" filter, customer contact links.
+- Status changes go through `set_booking_status()`: owners change any booking, staff only their own.
+  Completed / no-show only once the appointment has started; undo is allowed; restoring a cancelled
+  booking fails cleanly if a customer took the time meanwhile (the exclusion constraint again).
+- Owner overview: bookings today, next 7 days, revenue and no-show rate over 30 days, and a
+  revenue-per-day column chart (SVG, no chart library) with keyboard-focusable bars, tooltips and a
+  table view. Stats are computed by a pure function in `src/lib/stats.ts`, time zone aware.
+- Removing a staff member keeps their past bookings; it is refused, with a reason, while they still
+  have upcoming bookings.
+- Known limit: staff can read booking prices (they need booking details), so revenue is hidden from
+  them in the UI but not secret at the database level.
+
 ## Run locally
 1. `npm install`
 2. Copy `.env.example` to `.env.local` and fill in your Supabase project URL and anon key.
@@ -74,4 +87,4 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no output |
 | `npm run build` | Production build |
-| `npm run test:e2e` | Playwright tests (starts the app itself). Tests that need Supabase skip without real credentials. Set `E2E_PORT` if port 3000 is busy. Each run signs up about 24 test users, so many runs in a row can hit the Supabase sign-up rate limit. |
+| `npm run test:e2e` | Playwright tests (starts the app itself). Tests that need Supabase skip without real credentials. Set `E2E_PORT` if port 3000 is busy. Each full run signs up about 30 test users. Supabase limits sign-ups and sign-ins per IP, so raise "Rate limits" in Supabase Auth for a dev project, or run spec files separately. |

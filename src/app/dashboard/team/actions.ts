@@ -23,22 +23,30 @@ export async function inviteStaff(_prev: InviteState, formData: FormData): Promi
     if (error.code === "23505") return { error: "This email already has an open invitation." };
     return { error: "Only owners can invite staff." };
   }
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/team");
   return { error: null, ok: true };
 }
 
 export async function revokeInvitation(formData: FormData) {
   const supabase = await createClient();
   await supabase.from("invitations").delete().eq("id", String(formData.get("invitation_id")));
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/team");
 }
 
-export async function removeMember(formData: FormData) {
+export type RemoveState = { error: string | null };
+
+export async function removeMember(_prev: RemoveState, formData: FormData): Promise<RemoveState> {
   const supabase = await createClient();
-  await supabase
+  const { data, error } = await supabase
     .from("memberships")
     .delete()
     .eq("business_id", String(formData.get("business_id")))
-    .eq("user_id", String(formData.get("user_id")));
-  revalidatePath("/dashboard");
+    .eq("user_id", String(formData.get("user_id")))
+    .select("user_id");
+  if (error?.hint === "HAS_UPCOMING_BOOKINGS") {
+    return { error: "Has upcoming bookings. Cancel or move them first." };
+  }
+  if (error || !data?.length) return { error: "Only owners can remove staff." };
+  revalidatePath("/dashboard/team");
+  return { error: null };
 }

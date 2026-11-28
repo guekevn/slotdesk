@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { getMyBusinesses, getUser, type MyBusiness } from "@/lib/data";
 
 const TABS = [
-  { href: "/dashboard", label: "Team" },
+  { href: "/dashboard", label: "Bookings" },
+  { href: "/dashboard/team", label: "Team" },
   { href: "/dashboard/services", label: "Services" },
   { href: "/dashboard/hours", label: "Hours" },
 ] as const;

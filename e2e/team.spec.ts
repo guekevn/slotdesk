@@ -35,7 +35,8 @@ test.describe("owner and staff", () => {
     await expect(owner.getByRole("heading", { level: 1, name: "Sharp Cuts" })).toBeVisible();
     await expect(owner.getByTestId("my-role")).toHaveText("owner");
 
-    // Owner invites staff and copies the link
+    // Owner invites staff from the Team tab and copies the link
+    await owner.getByRole("link", { name: "Team", exact: true }).click();
     await owner.getByLabel("Invite staff by email").fill(staffEmail);
     await owner.getByRole("button", { name: "Create invite link" }).click();
     const link = owner.getByTestId("invite-link");
