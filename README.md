@@ -1,36 +1,36 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SlotDesk
 
-## Getting Started
+Booking SaaS for small service businesses (salons, barbershops, clinics, studios).
+Portfolio project: built and tested end to end.
 
-First, run the development server:
+**Problem:** owners take bookings over WhatsApp and spreadsheets, so slots get
+double-booked and payments go unrecorded.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+**Planned features**
+- Multi-business accounts with roles (owner, staff, customer); each business only sees its own data
+- Services, staff working hours, and a public booking page
+- Double bookings rejected by the database, even when two customers book at the same moment
+- Dashboard: today's bookings, status changes, revenue
+- Deposits with Stripe (test mode)
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**Quality**
+- Row Level Security tests (business A cannot read business B)
+- Playwright end-to-end tests for the main flows
+- CI on every push: lint, type check, build, E2E
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
+Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, Auth, RLS) · Playwright · GitHub Actions
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Run locally
+1. `npm install`
+2. Copy `.env.example` to `.env.local` and fill in your Supabase project URL and anon key.
+3. `npm run dev`, then open http://localhost:3000
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Scripts
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Dev server |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript, no output |
+| `npm run build` | Production build |
+| `npm run test:e2e` | Playwright tests (starts the app itself) |
