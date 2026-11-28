@@ -3,23 +3,23 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { Button, Field, FormError } from "@/components/ui";
+import type { Dictionary } from "@/i18n";
 import { logIn, signUp, type FormState } from "./actions";
 
-export function AuthForm({ mode, next }: { mode: "login" | "signup"; next?: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(
-    mode === "login" ? logIn : signUp,
-    { error: null },
-  );
+export function AuthForm({ mode, next, t }: { mode: "login" | "signup"; next?: string; t: Dictionary["auth"] }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(mode === "login" ? logIn : signUp, {
+    error: null,
+  });
   const isSignup = mode === "signup";
   const otherHref = `${isSignup ? "/login" : "/signup"}${next ? `?next=${encodeURIComponent(next)}` : ""}`;
 
   return (
     <form action={action} className="flex flex-col gap-4">
       {next && <input type="hidden" name="next" value={next} />}
-      {isSignup && <Field label="Your name" name="full_name" autoComplete="name" />}
-      <Field label="Email" name="email" type="email" autoComplete="email" required />
+      {isSignup && <Field label={t.yourName} name="full_name" autoComplete="name" />}
+      <Field label={t.email} name="email" type="email" autoComplete="email" required />
       <Field
-        label="Password"
+        label={t.password}
         name="password"
         type="password"
         autoComplete={isSignup ? "new-password" : "current-password"}
@@ -28,12 +28,12 @@ export function AuthForm({ mode, next }: { mode: "login" | "signup"; next?: stri
       />
       <FormError message={state.error} />
       <Button type="submit" disabled={pending}>
-        {pending ? "Please wait…" : isSignup ? "Create account" : "Log in"}
+        {pending ? t.wait : isSignup ? t.createAccount : t.logIn}
       </Button>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        {isSignup ? "Already have an account? " : "New to SlotDesk? "}
+        {isSignup ? t.haveAccount : t.newHere}
         <Link href={otherHref} className="font-medium underline">
-          {isSignup ? "Log in" : "Create an account"}
+          {isSignup ? t.logIn : t.createAccount}
         </Link>
       </p>
     </form>

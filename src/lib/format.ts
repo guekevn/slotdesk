@@ -1,5 +1,7 @@
-export function formatPrice(cents: number, currency: string) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
+import { INTL_LOCALE, type Locale } from "@/i18n";
+
+export function formatPrice(cents: number, currency: string, locale: Locale = "en") {
+  return new Intl.NumberFormat(INTL_LOCALE[locale], { style: "currency", currency }).format(cents / 100);
 }
 
 /** 570 -> "09:30" */
@@ -17,13 +19,5 @@ export function timeToMinutes(value: string): number | null {
   return minutes >= 0 && minutes <= 1440 && Number(match[2]) < 60 ? minutes : null;
 }
 
-/** Display order Monday..Sunday; values follow JS/Postgres (0 = Sunday). */
-export const WEEKDAYS = [
-  { value: 1, label: "Monday" },
-  { value: 2, label: "Tuesday" },
-  { value: 3, label: "Wednesday" },
-  { value: 4, label: "Thursday" },
-  { value: 5, label: "Friday" },
-  { value: 6, label: "Saturday" },
-  { value: 0, label: "Sunday" },
-] as const;
+/** Display order Monday..Sunday; values follow JS/Postgres (0 = Sunday). Labels come from the dictionary. */
+export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;

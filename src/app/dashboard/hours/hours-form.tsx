@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { Button, FormError } from "@/components/ui";
+import { fmt, type Dictionary } from "@/i18n";
 import { WEEKDAYS } from "@/lib/format";
 import { fieldName, RANGES_PER_DAY } from "@/lib/hours";
 import { saveHours, type HoursFormState } from "./actions";
@@ -15,42 +16,48 @@ export function HoursForm({
   name,
   editable,
   values,
+  t,
+  weekdays,
+  common,
 }: {
   businessId: string;
   userId: string;
   name: string;
   editable: boolean;
   values: Record<string, string>;
+  t: Dictionary["hours"];
+  weekdays: string[];
+  common: Dictionary["common"];
 }) {
   const [state, action, pending] = useActionState<HoursFormState, FormData>(saveHours, { error: null });
 
   return (
-    <form action={action} aria-label={`Hours for ${name}`} className="flex flex-col gap-3">
+    <form action={action} aria-label={fmt(t.formLabel, { name })} className="flex flex-col gap-3">
       <input type="hidden" name="business_id" value={businessId} />
       <input type="hidden" name="user_id" value={userId} />
       <table className="text-sm">
         <thead className="sr-only">
           <tr>
-            <th>Day</th>
-            <th>Hours</th>
+            <th>{t.day}</th>
+            <th>{t.hours}</th>
           </tr>
         </thead>
         <tbody>
-          {WEEKDAYS.map((day) => (
-            <tr key={day.value} className="align-middle">
+          {WEEKDAYS.map((weekday) => (
+            <tr key={weekday} className="align-middle">
               <th scope="row" className="w-28 py-1 pr-3 text-left font-medium text-zinc-700 dark:text-zinc-300">
-                {day.label}
+                {weekdays[weekday]}
               </th>
               <td className="flex flex-wrap items-center gap-2 py-1">
                 {Array.from({ length: RANGES_PER_DAY }, (_, i) => (
                   <span key={i} className="flex items-center gap-1">
-                    {i > 0 && <span className="px-1 text-zinc-400">and</span>}
+                    {i > 0 && <span className="px-1 text-zinc-400">{t.and}</span>}
                     <input
                       type="time"
                       step={300}
-                      aria-label={`${day.label} range ${i + 1} start`}
-                      name={fieldName(day.value, i, "start")}
-                      defaultValue={values[fieldName(day.value, i, "start")]}
+                      aria-label={fmt(t.rangeStart, { day: weekdays[weekday], n: i + 1 })}
+                      name={fieldName(weekday, i, "start")}
+                      defaultValue={values[fieldName(weekday, i, "start")]}
                       disabled={!editable}
                       className={timeInput}
                     />
@@ -58,9 +65,9 @@ export function HoursForm({
                     <input
                       type="time"
                       step={300}
-                      aria-label={`${day.label} range ${i + 1} end`}
-                      name={fieldName(day.value, i, "end")}
-                      defaultValue={values[fieldName(day.value, i, "end")]}
+                      aria-label={fmt(t.rangeEnd, { day: weekdays[weekday], n: i + 1 })}
+                      name={fieldName(weekday, i, "end")}
+                      defaultValue={values[fieldName(weekday, i, "end")]}
                       disabled={!editable}
                       className={timeInput}
                     />
@@ -73,15 +80,15 @@ export function HoursForm({
       </table>
       {editable && (
         <>
-          <p className="text-xs text-zinc-500">Leave a day empty for a day off. Use the second range for a break.</p>
+          <p className="text-xs text-zinc-500">{t.help}</p>
           <FormError message={state.error} />
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={pending}>
-              {pending ? "Saving…" : "Save hours"}
+              {pending ? common.saving : t.save}
             </Button>
             {state.saved && !state.error && (
               <span role="status" className="text-sm text-green-700 dark:text-green-400">
-                Saved
+                {common.saved}
               </span>
             )}
           </div>

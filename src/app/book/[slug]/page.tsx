@@ -12,6 +12,9 @@ import {
   localDate,
   type PublicBusiness,
 } from "@/lib/booking";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { fmt } from "@/i18n";
+import { getDictionary } from "@/i18n/server";
 import { formatPrice } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { DetailsForm } from "./details-form";
@@ -50,8 +53,8 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 }
 
 async function Booking({ params, searchParams }: { params: Params; searchParams: Search }) {
-  const { slug } = await params;
-  const sp = await searchParams;
+  const [{ slug }, sp, { locale, t }] = await Promise.all([params, searchParams, getDictionary()]);
+  const tb = t.book;
   const supabase = await createClient();
 
   const { data } = await supabase.rpc("get_public_business", { p_slug: slug });
@@ -72,6 +75,7 @@ async function Booking({ params, searchParams }: { params: Params; searchParams:
   };
 
   const staffName = (id: string) => biz.staff.find((s) => s.id === id)?.name ?? "Team member";
+  const money = (cents: number) => formatPrice(cents, biz.currency, locale);
 
   let slots: { staff_id: string; starts_at: string }[] = [];
   if (service && date) {
@@ -88,16 +92,19 @@ async function Booking({ params, searchParams }: { params: Params; searchParams:
   const chosenTime = time && times.includes(time) ? time : undefined;
 
   return (
-    <>
+    <div lang={locale} className="flex flex-col gap-6">
       <header>
-        <p className="text-sm font-medium uppercase tracking-widest text-zinc-500">Book online</p>
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-medium uppercase tracking-widest text-zinc-500">{tb.eyebrow}</p>
+          <LanguageSwitcher locale={locale} label={t.common.language} />
+        </div>
         <h1 className="text-3xl font-semibold text-zinc-900 dark:text-zinc-50">{biz.name}</h1>
-        <p className="mt-1 text-sm text-zinc-500">Times shown in {biz.timezone}</p>
+        <p className="mt-1 text-sm text-zinc-500">{fmt(tb.timesIn, { tz: biz.timezone })}</p>
       </header>
 
-      <Step n={1} title="Choose a service">
+      <Step n={1} title={tb.step1}>
         {biz.services.length === 0 ? (
-          <p className="text-sm text-zinc-500">This business has no services open for booking yet.</p>
+          <p className="text-sm text-zinc-500">{tb.noServices}</p>
         ) : (
           <div className="flex flex-col gap-2">
             {biz.services.map((s) => (
@@ -109,7 +116,7 @@ async function Booking({ params, searchParams }: { params: Params; searchParams:
               >
                 <span className="font-medium">{s.name}</span>
                 <span>
-                  {s.duration_minutes} min · {formatPrice(s.price_cents, biz.currency)}
+                  {fmt(t.services.minutesShort, { n: s.duration_minutes })} · {money(s.price_cents)}
                 </span>
               </Link>
             ))}
@@ -118,14 +125,14 @@ async function Booking({ params, searchParams }: { params: Params; searchParams:
       </Step>
 
       {service && (
-        <Step n={2} title="Choose who">
+        <Step n={2} title={tb.step2}>
           <div className="flex flex-wrap gap-2">
             <Link
               href={href({ service: service.id, staff: "any", date })}
               aria-current={staffChoice === "any" ? "true" : undefined}
               className={pill(staffChoice === "any")}
             >
-              Anyone available
+              {tb.anyone}
             </Link>
             {service.staff_ids.map((id) => (
               <Link
@@ -142,7 +149,7 @@ async function Booking({ params, searchParams }: { params: Params; searchParams:
       )}
 
       {service && (
-        <Step n={3} title="Choose a day">
+        <Step n={3} title={tb.step3}>
           <div className="flex flex-wrap gap-2">
             {days.map((d) => (
               <Link
@@ -151,7 +158,7 @@ async function Booking({ params, searchParams }: { params: Params; searchParams:
                 aria-current={d === date ? "true" : undefined}
                 className={pill(d === date)}
               >
-                {d === today ? "Today" : formatDay(d)}
+                {d === today ? tb.today : formatDay(d, locale)}
               </Link>
             ))}
           </div>
@@ -159,19 +166,19 @@ async function Booking({ params, searchParams }: { params: Params; searchParams:
       )}
 
       {service && date && (
-        <Step n={4} title="Choose a time">
+        <Step n={4} title={tb.step4}>
           {times.length === 0 ? (
-            <p className="text-sm text-zinc-500">No free times on {formatDay(date)}. Try another day.</p>
+            <p className="text-sm text-zinc-500">{fmt(tb.noTimes, { date: formatDay(date, locale) })}</p>
           ) : (
             <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-              {times.map((t) => (
+              {times.map((slotTime) => (
                 <Link
-                  key={t}
-                  href={href({ service: service.id, staff: staffChoice, date, time: t })}
-                  aria-current={t === chosenTime ? "true" : undefined}
-                  className={`${pill(t === chosenTime)} text-center`}
+                  key={slotTime}
+                  href={href({ service: service.id, staff: staffChoice, date, time: slotTime })}
+                  aria-current={slotTime === chosenTime ? "true" : undefined}
+                  className={`${pill(slotTime === chosenTime)} text-center`}
                 >
-                  {formatTime(t, biz.timezone)}
+                  {formatTime(slotTime, biz.timezone, locale)}
                 </Link>
               ))}
             </div>
@@ -180,16 +187,22 @@ async function Booking({ params, searchParams }: { params: Params; searchParams:
       )}
 
       {service && date && chosenTime && (
-        <Step n={5} title="Your details">
+        <Step n={5} title={tb.step5}>
           <p className="rounded-md bg-zinc-50 p-3 text-sm dark:bg-zinc-900">
-            <strong>{service.name}</strong> with {staffChoice === "any" ? "anyone available" : staffName(staffChoice)} ·{" "}
-            {formatDateTime(chosenTime, biz.timezone)} · {formatPrice(service.price_cents, biz.currency)}
+            <strong>
+              {fmt(tb.summary, {
+                service: service.name,
+                staff: staffChoice === "any" ? tb.anyoneLower : staffName(staffChoice),
+              })}
+            </strong>{" "}
+            · {formatDateTime(chosenTime, biz.timezone, locale)} · {money(service.price_cents)}
           </p>
           {biz.deposit_percent > 0 && (
             <p className="text-sm text-zinc-600 dark:text-zinc-400" data-testid="deposit-note">
-              A {biz.deposit_percent}% deposit of{" "}
-              <strong>{formatPrice(depositFor(service.price_cents, biz.deposit_percent), biz.currency)}</strong> is paid
-              online now (Stripe test mode). Free cancellation up to 24 hours before.
+              {fmt(tb.depositNote, {
+                percent: biz.deposit_percent,
+                amount: money(depositFor(service.price_cents, biz.deposit_percent)),
+              })}
             </p>
           )}
           <DetailsForm
@@ -198,10 +211,11 @@ async function Booking({ params, searchParams }: { params: Params; searchParams:
             staff={staffChoice}
             time={chosenTime}
             payNow={biz.deposit_percent > 0}
+            t={tb}
             backHref={href({ service: service.id, staff: staffChoice, date })}
           />
         </Step>
       )}
-    </>
+    </div>
   );
 }

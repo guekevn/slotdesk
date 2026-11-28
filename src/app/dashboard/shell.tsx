@@ -1,25 +1,27 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import type { Dictionary, Locale } from "@/i18n";
+import { getDictionary } from "@/i18n/server";
 import { getMyBusinesses, getUser, type MyBusiness } from "@/lib/data";
 
 const TABS = [
-  { href: "/dashboard", label: "Bookings" },
-  { href: "/dashboard/team", label: "Team" },
-  { href: "/dashboard/services", label: "Services" },
-  { href: "/dashboard/hours", label: "Hours" },
+  { href: "/dashboard", key: "bookings" },
+  { href: "/dashboard/team", key: "team" },
+  { href: "/dashboard/services", key: "services" },
+  { href: "/dashboard/hours", key: "hours" },
 ] as const;
 
 type TabHref = (typeof TABS)[number]["href"];
 
-/** Signed-in user + the business picked with ?b=slug (first one by default). */
+/** Signed-in user, their language, and the business picked with ?b=slug (first one by default). */
 export async function loadDashboard(searchParams: Promise<Record<string, string | string[] | undefined>>, path: TabHref) {
   const user = await getUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(path)}`);
-  const businesses = await getMyBusinesses();
+  const [businesses, { b }, { locale, t }] = await Promise.all([getMyBusinesses(), searchParams, getDictionary()]);
   if (businesses.length === 0) redirect("/onboarding");
-  const { b } = await searchParams;
   const current = businesses.find((biz) => biz.slug === b) ?? businesses[0];
-  return { user, businesses, current, isOwner: current.role === "owner" };
+  return { user, businesses, current, isOwner: current.role === "owner", locale, t };
 }
 
 export function DashboardShell({
@@ -27,31 +29,38 @@ export function DashboardShell({
   businesses,
   email,
   active,
+  locale,
+  t,
   children,
 }: {
   current: MyBusiness;
   businesses: MyBusiness[];
   email: string;
   active: TabHref;
+  locale: Locale;
+  t: Dictionary;
   children: React.ReactNode;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-10">
+    <main lang={locale} className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-10">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-sm font-medium uppercase tracking-widest text-zinc-500">SlotDesk</p>
           <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">{current.name}</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            You are <span data-testid="my-role">{current.role}</span> · {email}
+            {t.dash.youAre} <span data-testid="my-role">{t.roles[current.role]}</span> · {email}
           </p>
         </div>
-        <form action="/auth/signout" method="post">
-          <button className="text-sm font-medium underline">Log out</button>
-        </form>
+        <div className="flex items-center gap-4">
+          <LanguageSwitcher locale={locale} label={t.common.language} />
+          <form action="/auth/signout" method="post">
+            <button className="text-sm font-medium underline">{t.common.logOut}</button>
+          </form>
+        </div>
       </header>
 
       {businesses.length > 1 && (
-        <nav aria-label="Your businesses" className="flex flex-wrap gap-2 text-sm">
+        <nav aria-label={t.dash.businesses} className="flex flex-wrap gap-2 text-sm">
           {businesses.map((biz) => (
             <Link
               key={biz.id}
@@ -80,7 +89,7 @@ export function DashboardShell({
                 : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-50"
             }`}
           >
-            {tab.label}
+            {t.dash.tabs[tab.key]}
           </Link>
         ))}
       </nav>
@@ -91,5 +100,5 @@ export function DashboardShell({
 }
 
 export function DashboardFallback() {
-  return <main className="mx-auto max-w-3xl px-6 py-10 text-sm text-zinc-500">Loading dashboard…</main>;
+  return <main className="mx-auto max-w-3xl px-6 py-10 text-sm text-zinc-500">Loading…</main>;
 }

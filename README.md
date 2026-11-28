@@ -85,6 +85,15 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 - Privileged SQL lives in a non-exposed `private` schema behind SECURITY INVOKER wrappers; the
   Supabase security advisor reports no function warnings.
 
+## Languages
+- English and Bahasa Indonesia, switchable on every page (EN / ID buttons). The choice is kept in a
+  cookie; first visits follow the browser's language.
+- All text lives in `src/i18n/en.ts` and `src/i18n/id.ts`. The Indonesian dictionary is typed as the
+  English one, so a missing or extra key fails the build.
+- Dates, times and money follow the language: "Mon, Nov 30 · 09:00 · $25.00" vs
+  "Sen, 30 Nov · 09.00 · US$25,00". Server-side error messages are translated too.
+- Tested in `e2e/i18n.spec.ts`.
+
 ## Run locally
 1. `npm install`
 2. Copy `.env.example` to `.env.local` and fill in your Supabase project URL and anon key.

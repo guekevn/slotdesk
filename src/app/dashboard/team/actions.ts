@@ -1,27 +1,29 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getDictionary } from "@/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 
 export type InviteState = { error: string | null; ok?: boolean };
 
 export async function inviteStaff(_prev: InviteState, formData: FormData): Promise<InviteState> {
+  const { t } = await getDictionary();
   const businessId = String(formData.get("business_id") ?? "");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email address." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: t.team.errEmail };
 
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return { error: "Your session expired. Log in again." };
-  if (auth.user.email?.toLowerCase() === email) return { error: "You are already a member." };
+  if (!auth.user) return { error: t.team.errSession };
+  if (auth.user.email?.toLowerCase() === email) return { error: t.team.errSelf };
 
   // RLS rejects this unless the caller is an owner of the business.
   const { error } = await supabase
     .from("invitations")
     .insert({ business_id: businessId, email, invited_by: auth.user.id });
   if (error) {
-    if (error.code === "23505") return { error: "This email already has an open invitation." };
-    return { error: "Only owners can invite staff." };
+    if (error.code === "23505") return { error: t.team.errOpen };
+    return { error: t.team.errOwnerOnly };
   }
   revalidatePath("/dashboard/team");
   return { error: null, ok: true };
@@ -36,6 +38,7 @@ export async function revokeInvitation(formData: FormData) {
 export type RemoveState = { error: string | null };
 
 export async function removeMember(_prev: RemoveState, formData: FormData): Promise<RemoveState> {
+  const { t } = await getDictionary();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("memberships")
@@ -44,9 +47,9 @@ export async function removeMember(_prev: RemoveState, formData: FormData): Prom
     .eq("user_id", String(formData.get("user_id")))
     .select("user_id");
   if (error?.hint === "HAS_UPCOMING_BOOKINGS") {
-    return { error: "Has upcoming bookings. Cancel or move them first." };
+    return { error: t.team.errUpcoming };
   }
-  if (error || !data?.length) return { error: "Only owners can remove staff." };
+  if (error || !data?.length) return { error: t.team.errRemoveOwnerOnly };
   revalidatePath("/dashboard/team");
   return { error: null };
 }

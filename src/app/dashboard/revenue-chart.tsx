@@ -2,7 +2,17 @@
 
 import { useState } from "react";
 import { formatDay } from "@/lib/booking";
+import { fmt, INTL_LOCALE, type Locale } from "@/i18n";
 import { formatPrice } from "@/lib/format";
+
+type ChartText = {
+  title: string;
+  table: string;
+  colDay: string;
+  colCompleted: string;
+  colRevenue: string;
+  completed: string;
+};
 
 type Point = { date: string; cents: number; count: number };
 
@@ -30,15 +40,26 @@ function barPath(x: number, y: number, w: number, h: number) {
   return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`;
 }
 
-export function RevenueChart({ points, currency }: { points: Point[]; currency: string }) {
+export function RevenueChart({
+  points,
+  currency,
+  locale,
+  t,
+}: {
+  points: Point[];
+  currency: string;
+  locale: Locale;
+  t: ChartText;
+}) {
   const [active, setActive] = useState<number | null>(null);
   const { top, step } = niceScale(Math.max(...points.map((p) => p.cents)));
   const slot = PLOT_W / points.length;
   const barW = Math.min(MAX_BAR, slot - 2);
   const y = (cents: number) => M.top + PLOT_H - (cents / top) * PLOT_H;
-  const money = (cents: number) => formatPrice(cents, currency);
+  const money = (cents: number) => formatPrice(cents, currency, locale);
+  const day = (date: string) => formatDay(date, locale);
   const tick = (cents: number) =>
-    new Intl.NumberFormat("en-US", {
+    new Intl.NumberFormat(INTL_LOCALE[locale], {
       style: "currency",
       currency,
       notation: cents >= 1_000_000 ? "compact" : "standard",
@@ -54,7 +75,7 @@ export function RevenueChart({ points, currency }: { points: Point[]; currency: 
           viewBox={`0 0 ${W} ${H}`}
           className="h-auto w-full"
           role="group"
-          aria-label="Completed revenue per day, last 30 days"
+          aria-label={t.title}
         >
           {/* Gridlines and y-axis ticks */}
           {[0, 1, 2, 3, 4].map((i) => {
@@ -101,7 +122,7 @@ export function RevenueChart({ points, currency }: { points: Point[]; currency: 
                     textAnchor="middle"
                     className="fill-zinc-500 text-[11px]"
                   >
-                    {formatDay(p.date).replace(/^\w+, /, "")}
+                    {day(p.date).replace(/^[^,\s]+,?\s/, "")}
                   </text>
                 )}
                 {/* Hit target: the whole column, bigger than the bar, keyboard-focusable */}
@@ -112,7 +133,7 @@ export function RevenueChart({ points, currency }: { points: Point[]; currency: 
                   height={PLOT_H}
                   fill="transparent"
                   tabIndex={0}
-                  aria-label={`${formatDay(p.date)}: ${money(p.cents)} from ${p.count} completed`}
+                  aria-label={`${day(p.date)}: ${money(p.cents)}, ${fmt(t.completed, { n: p.count })}`}
                   onPointerEnter={() => setActive(i)}
                   onPointerLeave={() => setActive(null)}
                   onFocus={() => setActive(i)}
@@ -132,26 +153,26 @@ export function RevenueChart({ points, currency }: { points: Point[]; currency: 
           >
             <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{money(current.cents)}</p>
             <p className="text-zinc-500">
-              {formatDay(current.date)} · {current.count} completed
+              {day(current.date)} · {fmt(t.completed, { n: current.count })}
             </p>
           </div>
         )}
       </div>
 
       <details className="text-sm">
-        <summary className="cursor-pointer text-zinc-600 underline dark:text-zinc-400">Show as table</summary>
+        <summary className="cursor-pointer text-zinc-600 underline dark:text-zinc-400">{t.table}</summary>
         <table className="mt-2 w-full text-left tabular-nums">
           <thead className="text-zinc-500">
             <tr>
-              <th className="py-1 font-medium">Day</th>
-              <th className="py-1 font-medium">Completed</th>
-              <th className="py-1 text-right font-medium">Revenue</th>
+              <th className="py-1 font-medium">{t.colDay}</th>
+              <th className="py-1 font-medium">{t.colCompleted}</th>
+              <th className="py-1 text-right font-medium">{t.colRevenue}</th>
             </tr>
           </thead>
           <tbody>
             {points.map((p) => (
               <tr key={p.date} className="border-t border-zinc-100 dark:border-zinc-900">
-                <td className="py-1">{formatDay(p.date)}</td>
+                <td className="py-1">{day(p.date)}</td>
                 <td className="py-1">{p.count}</td>
                 <td className="py-1 text-right">{money(p.cents)}</td>
               </tr>

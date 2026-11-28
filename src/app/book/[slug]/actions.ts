@@ -3,18 +3,20 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { BookingView } from "@/lib/booking";
+import { getDictionary } from "@/i18n/server";
 import { paymentsConfigured, startCheckout } from "@/lib/payments";
 import { createClient } from "@/lib/supabase/server";
 
 export type BookState = { error: string | null; taken?: boolean };
 
 export async function createBooking(_prev: BookState, formData: FormData): Promise<BookState> {
+  const t = (await getDictionary()).t.book;
   const name = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const phone = String(formData.get("phone") ?? "").trim();
-  if (name.length < 2 || name.length > 100) return { error: "Please enter your name." };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Please enter a valid email address." };
-  if (phone.length > 30) return { error: "Phone number is too long." };
+  if (name.length < 2 || name.length > 100) return { error: t.errName };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: t.errEmail };
+  if (phone.length > 30) return { error: t.errPhone };
 
   const staff = String(formData.get("staff") ?? "");
   const supabase = await createClient();
@@ -30,12 +32,12 @@ export async function createBooking(_prev: BookState, formData: FormData): Promi
 
   if (error) {
     if (error.hint === "SLOT_TAKEN") {
-      return { error: "Sorry, someone just booked this time. Please pick another one.", taken: true };
+      return { error: t.errTaken, taken: true };
     }
     if (error.hint === "LIMIT") {
-      return { error: "This email already has 3 upcoming bookings here. Cancel one first." };
+      return { error: t.errLimit };
     }
-    return { error: "We could not make this booking. Please try again." };
+    return { error: t.errGeneric };
   }
 
   const { data: view } = await supabase.rpc("get_booking", { p_token: token });
@@ -43,7 +45,7 @@ export async function createBooking(_prev: BookState, formData: FormData): Promi
     if (!paymentsConfigured()) {
       // Never leave a slot held for a payment that cannot happen.
       await supabase.rpc("cancel_booking", { p_token: token });
-      return { error: "Online payment is not set up for this business yet. Please contact them directly." };
+      return { error: t.errNoPayments };
     }
     const h = await headers();
     const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;

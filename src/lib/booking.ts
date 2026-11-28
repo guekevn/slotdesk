@@ -1,4 +1,5 @@
 // Shared types and formatting for the public booking pages.
+import { INTL_LOCALE, type Locale } from "@/i18n";
 
 export type PublicService = {
   id: string;
@@ -49,19 +50,27 @@ export function localDate(timeZone: string, days = 0, now = Date.now()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(now + days * 86_400_000));
 }
 
-/** "Mon, Nov 30" for a YYYY-MM-DD date. */
-export function formatDay(date: string) {
-  return new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(
-    new Date(`${date}T12:00:00Z`),
-  );
+/** "Mon, Nov 30" / "Sen, 30 Nov" for a YYYY-MM-DD date. */
+export function formatDay(date: string, locale: Locale = "en") {
+  return new Intl.DateTimeFormat(INTL_LOCALE[locale], {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T12:00:00Z`));
 }
 
-export function formatTime(iso: string, timeZone: string) {
-  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone }).format(new Date(iso));
+/** 24-hour clock: "09:00" (en) / "09.00" (id). */
+export function formatTime(iso: string, timeZone: string, locale: Locale = "en") {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : INTL_LOCALE[locale], {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  }).format(new Date(iso));
 }
 
-export function formatDateTime(iso: string, timeZone: string) {
-  return new Intl.DateTimeFormat("en-US", {
+export function formatDateTime(iso: string, timeZone: string, locale: Locale = "en") {
+  return new Intl.DateTimeFormat(INTL_LOCALE[locale], {
     weekday: "long",
     month: "long",
     day: "numeric",

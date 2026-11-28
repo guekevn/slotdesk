@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Button, Field, FormError } from "@/components/ui";
+import { fmt, type Dictionary } from "@/i18n";
 import { createBusiness, type OnboardingState } from "./actions";
 
 function slugify(value: string) {
@@ -13,7 +14,7 @@ function slugify(value: string) {
     .slice(0, 40);
 }
 
-export function OnboardingForm() {
+export function OnboardingForm({ t }: { t: Dictionary["onboarding"] }) {
   const [state, action, pending] = useActionState<OnboardingState, FormData>(createBusiness, { error: null });
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
@@ -21,16 +22,16 @@ export function OnboardingForm() {
   return (
     <form action={action} className="flex flex-col gap-4">
       <Field
-        label="Business name"
+        label={t.name}
         name="name"
-        placeholder="Sharp Cuts Barbershop"
+        placeholder={t.namePlaceholder}
         required
         onChange={(e) => {
           if (!slugTouched) setSlug(slugify(e.target.value));
         }}
       />
       <Field
-        label="Booking link"
+        label={t.slug}
         name="slug"
         value={slug}
         required
@@ -39,10 +40,10 @@ export function OnboardingForm() {
           setSlug(e.target.value.toLowerCase());
         }}
       />
-      <p className="-mt-2 text-xs text-zinc-500">Customers will book at /book/{slug || "your-business"}</p>
+      <p className="-mt-2 text-xs text-zinc-500">{fmt(t.slugHint, { slug: slug || t.slugFallback })}</p>
       <FormError message={state.error} />
       <Button type="submit" disabled={pending}>
-        {pending ? "Creating…" : "Create business"}
+        {pending ? t.creating : t.create}
       </Button>
     </form>
   );

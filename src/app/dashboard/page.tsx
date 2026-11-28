@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Card } from "@/components/ui";
 import { addDays, formatDay, formatTime, isDate, localDate, requestTime, startOfLocalDay } from "@/lib/booking";
 import { getMembers } from "@/lib/data";
+import { fmt, type Dictionary } from "@/i18n";
 import { formatPrice } from "@/lib/format";
 import { computeStats } from "@/lib/stats";
 import { createClient } from "@/lib/supabase/server";
@@ -14,13 +15,6 @@ export const metadata = { title: "Bookings | SlotDesk" };
 
 type Status = "pending_payment" | "confirmed" | "cancelled" | "completed" | "no_show";
 
-const STATUS_LABEL: Record<Status, string> = {
-  pending_payment: "Awaiting deposit",
-  confirmed: "Confirmed",
-  completed: "Completed",
-  no_show: "No-show",
-  cancelled: "Cancelled",
-};
 // Status badges always carry a text label, never color alone.
 const STATUS_STYLE: Record<Status, string> = {
   pending_payment: "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
@@ -31,21 +25,21 @@ const STATUS_STYLE: Record<Status, string> = {
 };
 
 /** Mirrors the rules in set_booking_status(); the database has the final say. */
-function actionsFor(status: Status, started: boolean): StatusAction[] {
-  if (status === "pending_payment") return [{ status: "cancelled", label: "Cancel", danger: true }];
+function actionsFor(status: Status, started: boolean, a: Dictionary["bookings"]["actions"]): StatusAction[] {
+  if (status === "pending_payment") return [{ status: "cancelled", label: a.cancel, danger: true }];
   if (status === "confirmed") {
     return [
       ...(started
         ? [
-            { status: "completed", label: "Completed" },
-            { status: "no_show", label: "No-show" },
+            { status: "completed", label: a.completed },
+            { status: "no_show", label: a.no_show },
           ]
         : []),
-      { status: "cancelled", label: "Cancel", danger: true },
+      { status: "cancelled", label: a.cancel, danger: true },
     ];
   }
-  if (status === "completed" || status === "no_show") return [{ status: "confirmed", label: "Undo" }];
-  if (status === "cancelled" && !started) return [{ status: "confirmed", label: "Restore" }];
+  if (status === "completed" || status === "no_show") return [{ status: "confirmed", label: a.undo }];
+  if (status === "cancelled" && !started) return [{ status: "confirmed", label: a.restore }];
   return [];
 }
 
@@ -68,7 +62,9 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 async function Bookings({ searchParams }: { searchParams: PageProps<"/dashboard">["searchParams"] }) {
-  const { user, businesses, current, isOwner } = await loadDashboard(searchParams, "/dashboard");
+  const { user, businesses, current, isOwner, locale, t } = await loadDashboard(searchParams, "/dashboard");
+  const tb = t.bookings;
+  const money = (cents: number) => formatPrice(cents, current.currency, locale);
   const sp = await searchParams;
   const tz = current.timezone;
   const today = localDate(tz);
@@ -77,7 +73,7 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/dashboard"
 
   const supabase = await createClient();
   const members = await getMembers(current.id);
-  const nameOf = (id: string) => members.find((m) => m.userId === id)?.name ?? "Former staff";
+  const nameOf = (id: string) => members.find((m) => m.userId === id)?.name ?? tb.formerStaff;
 
   let dayQuery = supabase
     .from("bookings")
@@ -119,80 +115,91 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/dashboard"
   const activeCount = rows.filter((r) => r.status !== "cancelled").length;
 
   return (
-    <DashboardShell current={current} businesses={businesses} email={user.email ?? ""} active="/dashboard">
+    <DashboardShell current={current} businesses={businesses} email={user.email ?? ""} active="/dashboard" locale={locale} t={t}>
       {stats && (
-        <section aria-label="Overview" className="flex flex-col gap-4">
+        <section aria-label={tb.overview} className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Tile label="Bookings today" value={String(stats.todayCount)} />
-            <Tile label="Upcoming, next 7 days" value={String(stats.next7Count)} />
+            <Tile label={tb.today} value={String(stats.todayCount)} />
+            <Tile label={tb.next7} value={String(stats.next7Count)} />
             <Tile
-              label="Revenue, last 30 days"
-              value={formatPrice(stats.revenue30Cents, current.currency)}
-              hint={`${stats.completed30} completed`}
+              label={tb.revenue30}
+              value={money(stats.revenue30Cents)}
+              hint={fmt(tb.completedCount, { n: stats.completed30 })}
             />
             <Tile
-              label="No-show rate, last 30 days"
+              label={tb.noShowRate}
               value={stats.noShowRate === null ? "–" : `${Math.round(stats.noShowRate * 100)}%`}
-              hint={`${stats.noShow30} missed`}
+              hint={fmt(tb.missedCount, { n: stats.noShow30 })}
             />
           </div>
-          <Card title="Completed revenue per day, last 30 days">
+          <Card title={tb.chartTitle}>
             {stats.completed30 === 0 && (
-              <p className="mb-2 text-sm text-zinc-500">
-                Nothing completed yet. Mark appointments as completed and revenue shows up here.
-              </p>
+              <p className="mb-2 text-sm text-zinc-500">{tb.chartEmpty}</p>
             )}
-            <RevenueChart points={stats.daily} currency={current.currency} />
+            <RevenueChart
+              points={stats.daily}
+              currency={current.currency}
+              locale={locale}
+              t={{
+                title: tb.chartTitle,
+                table: tb.chartTable,
+                colDay: tb.colDay,
+                colCompleted: tb.colCompleted,
+                colRevenue: tb.colRevenue,
+                completed: tb.tooltipCompleted,
+              }}
+            />
           </Card>
         </section>
       )}
 
-      <section aria-label="Day" className="flex flex-col gap-4">
+      <section aria-label={tb.dayRegion} className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Link href={link({ date: addDays(date, -1) })} className="rounded-md border px-2 py-1 text-sm" aria-label="Previous day">
+            <Link href={link({ date: addDays(date, -1) })} className="rounded-md border px-2 py-1 text-sm" aria-label={tb.prevDay}>
               ←
             </Link>
             <h2 className="min-w-40 text-center text-lg font-semibold text-zinc-900 dark:text-zinc-50" data-testid="day-title">
-              {date === today ? `Today, ${formatDay(date)}` : formatDay(date)}
+              {date === today ? fmt(tb.todayLabel, { date: formatDay(date, locale) }) : formatDay(date, locale)}
             </h2>
-            <Link href={link({ date: addDays(date, 1) })} className="rounded-md border px-2 py-1 text-sm" aria-label="Next day">
+            <Link href={link({ date: addDays(date, 1) })} className="rounded-md border px-2 py-1 text-sm" aria-label={tb.nextDay}>
               →
             </Link>
             {date !== today && (
               <Link href={link({ date: today })} className="text-sm underline">
-                Today
+                {tb.todayLink}
               </Link>
             )}
           </div>
-          <div className="flex gap-1 text-sm" role="group" aria-label="Whose bookings">
+          <div className="flex gap-1 text-sm" role="group" aria-label={tb.whose}>
             <Link
               href={link({ who: "all" })}
               aria-current={!mineOnly ? "true" : undefined}
               className={`rounded-md px-2 py-1 ${!mineOnly ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900" : "underline"}`}
             >
-              Everyone
+              {tb.everyone}
             </Link>
             <Link
               href={link({ who: "me" })}
               aria-current={mineOnly ? "true" : undefined}
               className={`rounded-md px-2 py-1 ${mineOnly ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900" : "underline"}`}
             >
-              Only mine
+              {tb.onlyMine}
             </Link>
           </div>
         </div>
 
         <p className="text-sm text-zinc-500">
-          {activeCount} {activeCount === 1 ? "booking" : "bookings"} · times in {tz}
+          {activeCount === 1 ? tb.countOne : fmt(tb.countMany, { n: activeCount })} ·{" "}
+          {fmt(tb.timesIn, { tz })}
         </p>
 
         {rows.length === 0 ? (
           <p className="rounded-lg border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
-            No bookings on this day.
+            {tb.empty}
           </p>
         ) : (
-          <ul aria-label="Bookings" className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+          <ul aria-label={tb.list} className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
             {rows.map((r) => {
               const holdExpired =
                 r.status === "pending_payment" && r.hold_expires_at && new Date(r.hold_expires_at).getTime() <= now;
@@ -201,25 +208,27 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/dashboard"
               const started = new Date(r.starts_at).getTime() <= now;
               const service = (r.services as unknown as { name: string } | null)?.name ?? "Service";
               return (
-                <li key={r.id} aria-label={`${formatTime(r.starts_at, tz)} ${r.customer_name}`} className="flex flex-wrap items-start justify-between gap-3 p-4">
+                <li key={r.id} aria-label={`${formatTime(r.starts_at, tz, locale)} ${r.customer_name}`} className="flex flex-wrap items-start justify-between gap-3 p-4">
                   <div className="flex gap-4">
                     <p className="w-24 shrink-0 font-medium tabular-nums text-zinc-900 dark:text-zinc-50">
-                      {formatTime(r.starts_at, tz)}–{formatTime(r.ends_at, tz)}
+                      {formatTime(r.starts_at, tz, locale)}–{formatTime(r.ends_at, tz, locale)}
                     </p>
                     <div>
                       <p className="font-medium text-zinc-900 dark:text-zinc-50">
                         {r.customer_name}{" "}
                         <span className={`ml-1 rounded px-1.5 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`} data-testid="status">
-                          {STATUS_LABEL[status]}
+                          {tb.status[status]}
                         </span>
                       </p>
                       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                        {service} with {nameOf(r.staff_id)} · {formatPrice(r.price_cents, current.currency)}
+                        {fmt(tb.with, { service, staff: nameOf(r.staff_id) })} · {money(r.price_cents)}
                         {r.deposit_cents > 0 && (
                           <span data-testid="deposit">
-                            {" · deposit "}
-                            {formatPrice(r.deposit_cents, current.currency)}{" "}
-                            {r.refunded_at ? "refunded" : r.paid_at ? "paid" : "unpaid"}
+                            {" · "}
+                            {fmt(tb.deposit, {
+                              amount: money(r.deposit_cents),
+                              state: r.refunded_at ? tb.depositRefunded : r.paid_at ? tb.depositPaid : tb.depositUnpaid,
+                            })}
                           </span>
                         )}
                       </p>
@@ -238,7 +247,7 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/dashboard"
                       </p>
                     </div>
                   </div>
-                  {mayChange && <StatusButtons bookingId={r.id} actions={actionsFor(status, started)} />}
+                  {mayChange && <StatusButtons bookingId={r.id} actions={actionsFor(status, started, tb.actions)} />}
                 </li>
               );
             })}

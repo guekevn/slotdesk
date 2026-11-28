@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { Button, Field, FormError } from "@/components/ui";
+import { fmt, type Dictionary } from "@/i18n";
 import type { Member } from "@/lib/data";
 import { createService, updateService, type ServiceFormState } from "./actions";
 
@@ -13,12 +14,16 @@ export function ServiceForm({
   members,
   service,
   assigned = [],
+  t,
+  common,
 }: {
   businessId: string;
   currency: string;
   members: Member[];
   service?: Service;
   assigned?: string[];
+  t: Dictionary["services"];
+  common: Dictionary["common"];
 }) {
   const [state, action, pending] = useActionState<ServiceFormState, FormData>(
     service ? updateService : createService,
@@ -28,15 +33,15 @@ export function ServiceForm({
   return (
     <form
       action={action}
-      aria-label={service ? `Edit ${service.name}` : "Add service"}
+      aria-label={service ? fmt(t.formEdit, { name: service.name }) : t.formAdd}
       className="flex flex-col gap-3"
     >
       <input type="hidden" name="business_id" value={businessId} />
       {service && <input type="hidden" name="service_id" value={service.id} />}
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-        <Field label="Service name" name="name" defaultValue={service?.name} placeholder="Haircut" required />
+        <Field label={t.name} name="name" defaultValue={service?.name} placeholder={t.namePlaceholder} required />
         <Field
-          label="Minutes"
+          label={t.minutes}
           name="duration_minutes"
           type="number"
           min={5}
@@ -46,7 +51,7 @@ export function ServiceForm({
           required
         />
         <Field
-          label={`Price (${currency})`}
+          label={fmt(t.price, { currency })}
           name="price"
           inputMode="decimal"
           defaultValue={service ? (service.price_cents / 100).toFixed(2) : ""}
@@ -55,7 +60,7 @@ export function ServiceForm({
         />
       </div>
       <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        <legend className="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">Who does it</legend>
+        <legend className="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">{t.who}</legend>
         {members.map((m) => (
           <label key={m.userId} className="flex items-center gap-2">
             <input type="checkbox" name="staff_ids" value={m.userId} defaultChecked={assigned.includes(m.userId)} />
@@ -66,11 +71,11 @@ export function ServiceForm({
       <FormError message={state.error} />
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : service ? "Save" : "Add service"}
+          {pending ? common.saving : service ? common.save : t.add}
         </Button>
         {state.saved && !state.error && (
           <span role="status" className="text-sm text-green-700 dark:text-green-400">
-            Saved
+            {common.saved}
           </span>
         )}
       </div>
