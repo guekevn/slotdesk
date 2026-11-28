@@ -28,6 +28,16 @@ test.describe("server role table access", () => {
     });
   }
 
+  // Payments and the confirmation email embed the business and service in one query;
+  // that needs direct foreign keys (PGRST200 otherwise).
+  test("the server can read a booking with its business and service", async () => {
+    const { error } = await server()
+      .from("bookings")
+      .select("id, businesses ( name, timezone, currency ), services ( name )")
+      .limit(1);
+    expect(error).toBeNull();
+  });
+
   test("the server can update bookings (payments, refunds, locale)", async () => {
     const { error } = await server().from("bookings").update({ locale: "en" }).eq("id", NO_ROW);
     expect(error).toBeNull();

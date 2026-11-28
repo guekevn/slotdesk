@@ -18,23 +18,61 @@ async function choose(page: Page, region: string, name: string | RegExp) {
   await expect(link).toHaveAttribute("aria-current", "true");
 }
 
-/** Fills Stripe's hosted Checkout with the always-succeeds test card. */
-async function payWithTestCard(page: Page) {
+/**
+ * Fills Stripe's hosted Checkout with the always-succeeds test card. The form lives in
+ * an iframe, so find the frame by its accessible card field rather than by Stripe's ids.
+ * `currency` picks one of the currencies Stripe offers: Adaptive Pricing lets a visitor
+ * pay in their own currency (it even preselects it), while we always receive the
+ * business currency. Both choices must confirm the booking.
+ */
+async function payWithTestCard(page: Page, currency: RegExp) {
   await page.waitForURL(/checkout\.stripe\.com/, { timeout: 30_000 });
-  await page.locator("#cardNumber").fill("4242 4242 4242 4242");
-  await page.locator("#cardExpiry").fill("12 / 34");
-  await page.locator("#cardCvc").fill("123");
-  await page.locator("#billingName").fill("Test Customer");
-  const postal = page.locator("#billingPostalCode");
+  const cardField = (f: ReturnType<Page["mainFrame"]>) => f.getByRole("textbox", { name: "Card number" });
+  let form: ReturnType<Page["mainFrame"]> | undefined;
+  await expect
+    .poll(
+      async () => {
+        for (const f of page.frames()) if ((await cardField(f).count().catch(() => 0)) > 0) form = f;
+        return Boolean(form);
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  const pay = form!;
+  let radio: ReturnType<ReturnType<Page["mainFrame"]>["getByRole"]> | undefined;
+  let radioFrame: ReturnType<Page["mainFrame"]> | undefined;
+  for (const f of page.frames()) {
+    const r = f.getByRole("radio", { name: currency });
+    if ((await r.count().catch(() => 0)) > 0) [radio, radioFrame] = [r.first(), f];
+  }
+  if (radio && radioFrame) {
+    // The input is visually hidden; click its label, as a person would.
+    const id = await radio.getAttribute("id");
+    if (!(await radio.isChecked())) await radioFrame.locator(`label[for="${id}"]`).click();
+    await expect(radio).toBeChecked();
+  } else {
+    // No currency choice means Stripe charges the business currency (USD) as is.
+    test.skip(!currency.test("US $"), "Stripe offered no local currency from this location");
+  }
+  await cardField(pay).fill("4242 4242 4242 4242");
+  await pay.getByRole("textbox", { name: "Expiration (MM/YY)" }).fill("12 / 34");
+  await pay.getByRole("textbox", { name: "Security code" }).fill("123");
+  await pay.getByRole("textbox", { name: "Name on card" }).fill("Test Customer");
+  const postal = pay.getByRole("textbox", { name: /ZIP|Postal/i });
   if (await postal.isVisible().catch(() => false)) await postal.fill("10001");
-  await page.getByTestId("hosted-payment-submit-button").click();
+  const save = pay.getByRole("checkbox", { name: /Save my information/ });
+  if (await save.isChecked().catch(() => false)) await save.uncheck(); // Link would ask for a phone number
+  await pay.getByRole("button", { name: "Pay", exact: true }).click();
 }
 
 test.describe("deposits with Stripe Checkout (test mode)", () => {
   test.skip(!hasSupabase || !hasStripe, "needs Supabase plus STRIPE_SECRET_KEY (sk_test_) and SUPABASE_SECRET_KEY");
   test.setTimeout(120_000);
 
-  test("customer pays a 30% deposit, then cancels more than 24 h ahead and is refunded", async ({ page }) => {
+  for (const variant of [
+    { name: "in the business currency (USD)", currency: /^US / },
+    { name: "in their own currency (IDR)", currency: /IDR/ },
+  ]) test(`customer pays a 30% deposit ${variant.name}, then cancels more than 24 h ahead and is refunded`, async ({ page }) => {
     const { slug, owner, businessId } = await setUpShop("stripe");
     await owner.client.from("businesses").update({ deposit_percent: 30 }).eq("id", businessId);
     const date = localDate(3);
@@ -51,7 +89,7 @@ test.describe("deposits with Stripe Checkout (test mode)", () => {
     await form.getByLabel("Email").fill(`pay-${Math.random().toString(36).slice(2, 8)}@example.com`);
     await form.getByRole("button", { name: "Confirm and pay deposit" }).click();
 
-    await payWithTestCard(page);
+    await payWithTestCard(page, variant.currency);
 
     // Back on our site: confirmed right away by the success page (no webhook needed).
     await page.waitForURL(/\/booking\/[0-9a-f-]+/, { timeout: 60_000 });

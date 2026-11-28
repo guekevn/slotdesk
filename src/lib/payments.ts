@@ -113,15 +113,24 @@ export async function syncCheckoutSession(sessionId: string) {
   if (!bookingId || session.payment_status !== "paid") return "not_paid";
 
   const paymentIntent = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  // Adaptive Pricing: when the customer pays in their own currency, amount_total is in
+  // that currency and the amount we asked for (business currency) is in currency_conversion.
+  const amountInBusinessCurrency = session.currency_conversion?.amount_total ?? session.amount_total ?? -1;
   const { data: result, error } = await createAdminClient().rpc("confirm_booking_payment", {
     p_booking_id: bookingId,
     p_session_id: session.id,
     p_payment_intent: paymentIntent ?? null,
-    p_amount_cents: session.amount_total ?? -1,
+    p_amount_cents: amountInBusinessCurrency,
   });
   if (error) throw error;
   if (result === "slot_lost" || result === "cancelled") await refundBooking(bookingId);
   if (result === "confirmed") await sendBookingConfirmation(bookingId);
+  if (result === "amount_mismatch" && paymentIntent) {
+    // Paid, but not what the booking asks for: never keep money for an unconfirmed booking.
+    console.error("stripe: amount mismatch, refunding", { bookingId, session: session.id });
+    await getStripe().refunds.create({ payment_intent: paymentIntent }, { idempotencyKey: `refund-${paymentIntent}` });
+    return "mismatch_refunded";
+  }
   if (result === "already_paid" && paymentIntent) {
     // A second, different payment for the same booking (e.g. two tabs): give it back.
     const { data: bk, error: readError } = await createAdminClient()
