@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatDay } from "@/lib/booking";
 import { fmt, INTL_LOCALE, type Locale } from "@/i18n";
 import { formatPrice } from "@/lib/format";
@@ -16,11 +16,9 @@ type ChartText = {
 
 type Point = { date: string; cents: number; count: number };
 
-// Layout in SVG units; the SVG scales to the container width.
-const W = 720;
+// Height is fixed; width follows the container so text keeps its real size.
 const H = 200;
 const M = { top: 12, right: 8, bottom: 24, left: 52 };
-const PLOT_W = W - M.left - M.right;
 const PLOT_H = H - M.top - M.bottom;
 const MAX_BAR = 24;
 const RADIUS = 4;
@@ -52,6 +50,20 @@ export function RevenueChart({
   t: ChartText;
 }) {
   const [active, setActive] = useState<number | null>(null);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(720);
+  useEffect(() => {
+    const el = wrapper.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setW(Math.max(280, Math.round(entry.contentRect.width))));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const PLOT_W = W - M.left - M.right;
+  // Label every 7th day plus both ends, but skip a label that would crowd the last one.
+  const labelEvery = W < 480 ? 10 : 7;
+  const showLabelAt = (i: number) =>
+    i === 0 || i === points.length - 1 || (i % labelEvery === 0 && points.length - 1 - i >= labelEvery / 2);
   const { top, step } = niceScale(Math.max(...points.map((p) => p.cents)));
   const slot = PLOT_W / points.length;
   const barW = Math.min(MAX_BAR, slot - 2);
@@ -70,10 +82,12 @@ export function RevenueChart({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative">
+      <div className="relative" ref={wrapper}>
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="h-auto w-full"
+          width={W}
+          height={H}
+          className="block"
           role="group"
           aria-label={t.title}
         >
@@ -106,7 +120,7 @@ export function RevenueChart({
           {points.map((p, i) => {
             const x = M.left + i * slot + (slot - barW) / 2;
             const h = (p.cents / top) * PLOT_H;
-            const showLabel = i === 0 || i === points.length - 1 || i % 7 === 0;
+            const showLabel = showLabelAt(i);
             return (
               <g key={p.date}>
                 {p.cents > 0 && (
@@ -117,9 +131,9 @@ export function RevenueChart({
                 )}
                 {showLabel && (
                   <text
-                    x={M.left + i * slot + slot / 2}
+                    x={i === 0 ? M.left : i === points.length - 1 ? W - M.right : M.left + i * slot + slot / 2}
                     y={H - 6}
-                    textAnchor="middle"
+                    textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"}
                     className="fill-zinc-500 text-[11px]"
                   >
                     {day(p.date).replace(/^[^,\s]+,?\s/, "")}
