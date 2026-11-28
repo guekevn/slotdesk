@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import {
   BOOKING_DAYS_AHEAD,
+  depositFor,
   formatDateTime,
   formatDay,
   formatTime,
@@ -184,11 +185,19 @@ async function Booking({ params, searchParams }: { params: Params; searchParams:
             <strong>{service.name}</strong> with {staffChoice === "any" ? "anyone available" : staffName(staffChoice)} ·{" "}
             {formatDateTime(chosenTime, biz.timezone)} · {formatPrice(service.price_cents, biz.currency)}
           </p>
+          {biz.deposit_percent > 0 && (
+            <p className="text-sm text-zinc-600 dark:text-zinc-400" data-testid="deposit-note">
+              A {biz.deposit_percent}% deposit of{" "}
+              <strong>{formatPrice(depositFor(service.price_cents, biz.deposit_percent), biz.currency)}</strong> is paid
+              online now (Stripe test mode). Free cancellation up to 24 hours before.
+            </p>
+          )}
           <DetailsForm
             slug={slug}
             service={service.id}
             staff={staffChoice}
             time={chosenTime}
+            payNow={biz.deposit_percent > 0}
             backHref={href({ service: service.id, staff: staffChoice, date })}
           />
         </Step>

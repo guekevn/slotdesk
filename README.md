@@ -27,7 +27,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 - [x] Stage 3: services, staff assignments and weekly working hours
 - [x] Stage 4: public booking page (no customer account), no double bookings
 - [x] Stage 5: bookings dashboard, status changes, revenue overview
-- [ ] Stage 6: Stripe deposits (test mode)
+- [x] Stage 6: Stripe deposits (test mode)
 - [ ] Stage 7: hardening, case study
 
 ## Security model (stage 2)
@@ -71,6 +71,19 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
   have upcoming bookings.
 - Known limit: staff can read booking prices (they need booking details), so revenue is hidden from
   them in the UI but not secret at the database level.
+
+## Deposits with Stripe (stage 6)
+- Owners set a deposit percentage. Customers then pay it on Stripe Checkout when booking.
+- The booking waits as `pending_payment` and holds its slot for 45 minutes (Checkout lives 30), so
+  paying at the last second never loses the slot. Expired holds stop blocking immediately.
+- Payment is confirmed only on the server, with the Supabase secret key, after re-reading the
+  session from Stripe: from the signed webhook and from the success page (works locally without
+  the Stripe CLI). Clients cannot call `confirm_booking_payment()` at all.
+- Refunds are automatic: customer cancels 24 h or more ahead, the business cancels, the slot was lost
+  while paying, the booking was cancelled while the payment page was open, or a duplicate payment.
+- Only `sk_test_` keys are accepted, so this demo can never move real money.
+- Privileged SQL lives in a non-exposed `private` schema behind SECURITY INVOKER wrappers; the
+  Supabase security advisor reports no function warnings.
 
 ## Run locally
 1. `npm install`

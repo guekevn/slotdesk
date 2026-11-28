@@ -10,12 +10,14 @@ export function DetailsForm({
   service,
   staff,
   time,
+  payNow = false,
   backHref,
 }: {
   slug: string;
   service: string;
   staff: string;
   time: string;
+  payNow?: boolean;
   backHref: string;
 }) {
   const [state, action, pending] = useActionState<BookState, FormData>(createBooking, { error: null });
@@ -36,7 +38,7 @@ export function DetailsForm({
         </Link>
       ) : (
         <Button type="submit" disabled={pending}>
-          {pending ? "Booking…" : "Confirm booking"}
+          {pending ? "Booking…" : payNow ? "Confirm and pay deposit" : "Confirm booking"}
         </Button>
       )}
     </form>

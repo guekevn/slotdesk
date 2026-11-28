@@ -1,6 +1,9 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import type { BookingView } from "@/lib/booking";
+import { paymentsConfigured, startCheckout } from "@/lib/payments";
 import { createClient } from "@/lib/supabase/server";
 
 export type BookState = { error: string | null; taken?: boolean };
@@ -33,6 +36,19 @@ export async function createBooking(_prev: BookState, formData: FormData): Promi
       return { error: "This email already has 3 upcoming bookings here. Cancel one first." };
     }
     return { error: "We could not make this booking. Please try again." };
+  }
+
+  const { data: view } = await supabase.rpc("get_booking", { p_token: token });
+  if ((view as BookingView | null)?.status === "pending_payment") {
+    if (!paymentsConfigured()) {
+      // Never leave a slot held for a payment that cannot happen.
+      await supabase.rpc("cancel_booking", { p_token: token });
+      return { error: "Online payment is not set up for this business yet. Please contact them directly." };
+    }
+    const h = await headers();
+    const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+    const url = await startCheckout(token as string, origin);
+    if (url) redirect(url);
   }
   redirect(`/booking/${token}`);
 }

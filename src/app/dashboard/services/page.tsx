@@ -6,7 +6,9 @@ import { formatPrice } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { DashboardFallback, DashboardShell, loadDashboard } from "../shell";
 import { setServiceActive } from "./actions";
+import { DepositForm } from "./deposit-form";
 import { ServiceForm } from "./service-form";
+import { paymentsConfigured } from "@/lib/payments";
 
 export const metadata = { title: "Services | SlotDesk" };
 
@@ -24,6 +26,7 @@ async function Services({ searchParams }: { searchParams: PageProps<"/dashboard/
   const nameById = new Map(members.map((m) => [m.userId, m.name]));
 
   const supabase = await createClient();
+  const { data: bizRow } = await supabase.from("businesses").select("deposit_percent").eq("id", current.id).single();
   const [{ data: services }, { data: links }] = await Promise.all([
     supabase
       .from("services")
@@ -45,6 +48,15 @@ async function Services({ searchParams }: { searchParams: PageProps<"/dashboard/
         </Link>{" "}
         (shows active services that have at least one person assigned)
       </p>
+      {isOwner && (
+        <Card title="Deposit at booking">
+          <DepositForm
+            businessId={current.id}
+            percent={bizRow?.deposit_percent ?? 0}
+            paymentsReady={paymentsConfigured()}
+          />
+        </Card>
+      )}
       {isOwner && (
         <section className="rounded-lg border border-zinc-200 p-5 dark:border-zinc-800">
           <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-zinc-50">Add a service</h2>

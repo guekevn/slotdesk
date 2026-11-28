@@ -12,9 +12,10 @@ import { StatusButtons, type StatusAction } from "./status-buttons";
 
 export const metadata = { title: "Bookings | SlotDesk" };
 
-type Status = "confirmed" | "cancelled" | "completed" | "no_show";
+type Status = "pending_payment" | "confirmed" | "cancelled" | "completed" | "no_show";
 
 const STATUS_LABEL: Record<Status, string> = {
+  pending_payment: "Awaiting deposit",
   confirmed: "Confirmed",
   completed: "Completed",
   no_show: "No-show",
@@ -22,6 +23,7 @@ const STATUS_LABEL: Record<Status, string> = {
 };
 // Status badges always carry a text label, never color alone.
 const STATUS_STYLE: Record<Status, string> = {
+  pending_payment: "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
   confirmed: "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-100",
   completed: "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-300",
   no_show: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300",
@@ -30,6 +32,7 @@ const STATUS_STYLE: Record<Status, string> = {
 
 /** Mirrors the rules in set_booking_status(); the database has the final say. */
 function actionsFor(status: Status, started: boolean): StatusAction[] {
+  if (status === "pending_payment") return [{ status: "cancelled", label: "Cancel", danger: true }];
   if (status === "confirmed") {
     return [
       ...(started
@@ -79,7 +82,7 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/dashboard"
   let dayQuery = supabase
     .from("bookings")
     .select(
-      "id, starts_at, ends_at, status, price_cents, customer_name, customer_email, customer_phone, staff_id, services ( name )",
+      "id, starts_at, ends_at, status, price_cents, deposit_cents, paid_at, refunded_at, hold_expires_at, customer_name, customer_email, customer_phone, staff_id, services ( name )",
     )
     .eq("business_id", current.id)
     .gte("starts_at", startOfLocalDay(date, tz).toISOString())
@@ -191,7 +194,9 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/dashboard"
         ) : (
           <ul aria-label="Bookings" className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
             {rows.map((r) => {
-              const status = r.status as Status;
+              const holdExpired =
+                r.status === "pending_payment" && r.hold_expires_at && new Date(r.hold_expires_at).getTime() <= now;
+              const status = (holdExpired ? "cancelled" : r.status) as Status;
               const mayChange = isOwner || r.staff_id === user.id;
               const started = new Date(r.starts_at).getTime() <= now;
               const service = (r.services as unknown as { name: string } | null)?.name ?? "Service";
@@ -210,6 +215,13 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/dashboard"
                       </p>
                       <p className="text-sm text-zinc-600 dark:text-zinc-400">
                         {service} with {nameOf(r.staff_id)} · {formatPrice(r.price_cents, current.currency)}
+                        {r.deposit_cents > 0 && (
+                          <span data-testid="deposit">
+                            {" · deposit "}
+                            {formatPrice(r.deposit_cents, current.currency)}{" "}
+                            {r.refunded_at ? "refunded" : r.paid_at ? "paid" : "unpaid"}
+                          </span>
+                        )}
                       </p>
                       <p className="text-sm text-zinc-500">
                         <a href={`mailto:${r.customer_email}`} className="underline">

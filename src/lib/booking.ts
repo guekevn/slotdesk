@@ -13,6 +13,7 @@ export type PublicBusiness = {
   slug: string;
   timezone: string;
   currency: string;
+  deposit_percent: number;
   services: PublicService[];
   staff: PublicStaff[];
 };
@@ -26,10 +27,20 @@ export type BookingView = {
   starts_at: string;
   ends_at: string;
   price_cents: number;
-  status: "confirmed" | "cancelled" | "completed" | "no_show";
+  deposit_cents: number;
+  paid: boolean;
+  refunded: boolean;
+  status: "pending_payment" | "confirmed" | "cancelled" | "completed" | "no_show";
+  hold_expires_at: string | null;
   customer_name: string;
   can_cancel: boolean;
+  refund_if_cancelled: boolean;
 };
+
+/** Deposit for a price, rounded up like the database does. */
+export function depositFor(priceCents: number, percent: number) {
+  return Math.ceil((priceCents * percent) / 100);
+}
 
 export const BOOKING_DAYS_AHEAD = 14;
 

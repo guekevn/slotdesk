@@ -1,11 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { paymentsConfigured, refundBooking } from "@/lib/payments";
 import { createClient } from "@/lib/supabase/server";
 
 export type StatusState = { error: string | null };
 
 const STATUSES = ["confirmed", "cancelled", "completed", "no_show"] as const;
+
+// The business cancelling is not the customer's fault: any paid deposit is refunded in full.
 
 export async function changeStatus(_prev: StatusState, formData: FormData): Promise<StatusState> {
   const status = String(formData.get("status"));
@@ -21,6 +24,9 @@ export async function changeStatus(_prev: StatusState, formData: FormData): Prom
     if (error.hint === "NOT_ALLOWED") return { error: "Only the owner or the assigned person can change this." };
     if (error.hint === "BAD_TRANSITION") return { error: "That change is not possible right now." };
     return { error: "Could not update the booking." };
+  }
+  if (status === "cancelled" && paymentsConfigured()) {
+    await refundBooking(String(formData.get("booking_id")));
   }
   revalidatePath("/dashboard");
   return { error: null };

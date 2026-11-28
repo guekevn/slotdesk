@@ -124,9 +124,9 @@ test.describe("booking engine (database)", () => {
     const { data: view } = await anon().rpc("get_booking", { p_token: token });
     expect(view).toMatchObject({ service_name: "Haircut", status: "confirmed", can_cancel: true });
     const { data: cancelled } = await anon().rpc("cancel_booking", { p_token: token });
-    expect(cancelled).toBe(true);
+    expect(cancelled).toEqual({ cancelled: true, refund: false }); // no deposit was paid
     const { data: again } = await anon().rpc("cancel_booking", { p_token: token });
-    expect(again).toBe(false);
+    expect(again).toEqual({ cancelled: false, refund: false });
     const { data: rebook } = await book(slug, serviceId, staff.userId, slot, 2);
     expect(rebook).toBeTruthy();
   });
