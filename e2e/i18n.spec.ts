@@ -6,6 +6,9 @@ test("the language switch changes the page and is remembered", async ({ page }) 
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Online booking for salons and barbershops");
 
+  // Seen once under heavy parallel load: a click before hydration left the page empty.
+  // Not reproduced in 11 later runs; wait for the page to settle so the test checks the feature.
+  await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: /Bahasa Indonesia/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Booking online untuk salon dan barbershop");
   await expect(page.getByRole("link", { name: "Mulai gratis" })).toBeVisible();

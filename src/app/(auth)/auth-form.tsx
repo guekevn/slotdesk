@@ -26,6 +26,11 @@ export function AuthForm({ mode, next, t }: { mode: "login" | "signup"; next?: s
         minLength={8}
         required
       />
+      {!isSignup && (
+        <Link href="/forgot-password" className="-mt-2 self-end text-sm underline">
+          {t.forgotLink}
+        </Link>
+      )}
       <FormError message={state.error} />
       <Button type="submit" disabled={pending}>
         {pending ? t.wait : isSignup ? t.createAccount : t.logIn}
