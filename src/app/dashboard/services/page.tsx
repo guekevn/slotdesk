@@ -1,0 +1,95 @@
+import { Suspense } from "react";
+import { Card } from "@/components/ui";
+import { getMembers } from "@/lib/data";
+import { formatPrice } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+import { DashboardFallback, DashboardShell, loadDashboard } from "../shell";
+import { setServiceActive } from "./actions";
+import { ServiceForm } from "./service-form";
+
+export const metadata = { title: "Services | SlotDesk" };
+
+export default function ServicesPage(props: PageProps<"/dashboard/services">) {
+  return (
+    <Suspense fallback={<DashboardFallback />}>
+      <Services searchParams={props.searchParams} />
+    </Suspense>
+  );
+}
+
+async function Services({ searchParams }: { searchParams: PageProps<"/dashboard/services">["searchParams"] }) {
+  const { user, businesses, current, isOwner } = await loadDashboard(searchParams, "/dashboard/services");
+  const members = await getMembers(current.id);
+  const nameById = new Map(members.map((m) => [m.userId, m.name]));
+
+  const supabase = await createClient();
+  const [{ data: services }, { data: links }] = await Promise.all([
+    supabase
+      .from("services")
+      .select("id, name, duration_minutes, price_cents, active")
+      .eq("business_id", current.id)
+      .order("active", { ascending: false })
+      .order("name"),
+    supabase.from("staff_services").select("service_id, user_id").eq("business_id", current.id),
+  ]);
+  const staffFor = (serviceId: string) =>
+    (links ?? []).filter((l) => l.service_id === serviceId).map((l) => l.user_id as string);
+
+  return (
+    <DashboardShell current={current} businesses={businesses} email={user.email ?? ""} active="/dashboard/services">
+      {isOwner && (
+        <section className="rounded-lg border border-zinc-200 p-5 dark:border-zinc-800">
+          <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-zinc-50">Add a service</h2>
+          <ServiceForm businessId={current.id} currency={current.currency} members={members} />
+        </section>
+      )}
+
+      <Card title="Services">
+        {(services ?? []).length === 0 ? (
+          <p className="text-sm text-zinc-500">No services yet.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800" aria-label="Services">
+            {(services ?? []).map((s) => (
+              <li key={s.id} className={`flex flex-col gap-3 py-4 ${s.active ? "" : "opacity-60"}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium text-zinc-900 dark:text-zinc-50">
+                      {s.name} {!s.active && <span className="text-xs text-zinc-500">(archived)</span>}
+                    </p>
+                    <p className="text-sm text-zinc-500">
+                      {s.duration_minutes} min · {formatPrice(s.price_cents, current.currency)} ·{" "}
+                      {staffFor(s.id)
+                        .map((id) => nameById.get(id))
+                        .join(", ") || "nobody assigned"}
+                    </p>
+                  </div>
+                  {isOwner && (
+                    <form action={setServiceActive}>
+                      <input type="hidden" name="service_id" value={s.id} />
+                      <input type="hidden" name="active" value={String(!s.active)} />
+                      <button className="text-sm underline">{s.active ? "Archive" : "Restore"}</button>
+                    </form>
+                  )}
+                </div>
+                {isOwner && s.active && (
+                  <details>
+                    <summary className="cursor-pointer text-sm underline">Edit</summary>
+                    <div className="mt-3">
+                      <ServiceForm
+                        businessId={current.id}
+                        currency={current.currency}
+                        members={members}
+                        service={s}
+                        assigned={staffFor(s.id)}
+                      />
+                    </div>
+                  </details>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </DashboardShell>
+  );
+}

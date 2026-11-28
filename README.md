@@ -24,7 +24,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 ## Status
 - [x] Stage 1: setup (Next.js, Supabase clients, Playwright, CI)
 - [x] Stage 2: accounts, businesses, owner/staff roles, staff invitations
-- [ ] Stage 3: services and staff working hours
+- [x] Stage 3: services, staff assignments and weekly working hours
 - [ ] Stage 4: public booking page, no double bookings
 - [ ] Stage 5: dashboard and revenue
 - [ ] Stage 6: Stripe deposits (test mode)
@@ -36,6 +36,14 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
   `accept_invitation()` adds staff only for the email the invitation was sent to.
 - Owners invite and remove staff; staff cannot see invitations or change roles.
 - Proven by `e2e/rls.spec.ts`, which attacks the database API directly with a second account.
+
+## Data rules (stage 3)
+- Only owners manage services and who performs them; staff edit only their own working hours.
+- Composite foreign keys stop a service of one business being linked to a member of another.
+- An exclusion constraint (`btree_gist`) rejects overlapping working-hour ranges; a week is saved
+  atomically by `set_working_hours()`, so a rejected save never leaves half a schedule.
+- Services are archived, not deleted, so past bookings keep their service.
+- Covered by `e2e/rls-services.spec.ts` (database) and `e2e/services-hours.spec.ts` (browser).
 
 ## Run locally
 1. `npm install`
@@ -52,4 +60,4 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no output |
 | `npm run build` | Production build |
-| `npm run test:e2e` | Playwright tests (starts the app itself). Tests that need Supabase skip without real credentials. Each run signs up 7 test users, so many runs in a row can hit the Supabase sign-up rate limit. |
+| `npm run test:e2e` | Playwright tests (starts the app itself). Tests that need Supabase skip without real credentials. Set `E2E_PORT` if port 3000 is busy. Each run signs up about 12 test users, so many runs in a row can hit the Supabase sign-up rate limit. |

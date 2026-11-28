@@ -1,0 +1,94 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getMyBusinesses, getUser, type MyBusiness } from "@/lib/data";
+
+const TABS = [
+  { href: "/dashboard", label: "Team" },
+  { href: "/dashboard/services", label: "Services" },
+  { href: "/dashboard/hours", label: "Hours" },
+] as const;
+
+type TabHref = (typeof TABS)[number]["href"];
+
+/** Signed-in user + the business picked with ?b=slug (first one by default). */
+export async function loadDashboard(searchParams: Promise<Record<string, string | string[] | undefined>>, path: TabHref) {
+  const user = await getUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(path)}`);
+  const businesses = await getMyBusinesses();
+  if (businesses.length === 0) redirect("/onboarding");
+  const { b } = await searchParams;
+  const current = businesses.find((biz) => biz.slug === b) ?? businesses[0];
+  return { user, businesses, current, isOwner: current.role === "owner" };
+}
+
+export function DashboardShell({
+  current,
+  businesses,
+  email,
+  active,
+  children,
+}: {
+  current: MyBusiness;
+  businesses: MyBusiness[];
+  email: string;
+  active: TabHref;
+  children: React.ReactNode;
+}) {
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-10">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium uppercase tracking-widest text-zinc-500">SlotDesk</p>
+          <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">{current.name}</h1>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            You are <span data-testid="my-role">{current.role}</span> · {email}
+          </p>
+        </div>
+        <form action="/auth/signout" method="post">
+          <button className="text-sm font-medium underline">Log out</button>
+        </form>
+      </header>
+
+      {businesses.length > 1 && (
+        <nav aria-label="Your businesses" className="flex flex-wrap gap-2 text-sm">
+          {businesses.map((biz) => (
+            <Link
+              key={biz.id}
+              href={`${active}?b=${biz.slug}`}
+              className={`rounded-full border px-3 py-1 ${
+                biz.id === current.id
+                  ? "border-zinc-900 font-medium dark:border-zinc-50"
+                  : "border-zinc-300 dark:border-zinc-700"
+              }`}
+            >
+              {biz.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      <nav aria-label="Dashboard" className="flex gap-1 border-b border-zinc-200 dark:border-zinc-800">
+        {TABS.map((tab) => (
+          <Link
+            key={tab.href}
+            href={`${tab.href}?b=${current.slug}`}
+            aria-current={tab.href === active ? "page" : undefined}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
+              tab.href === active
+                ? "border-zinc-900 text-zinc-900 dark:border-zinc-50 dark:text-zinc-50"
+                : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-50"
+            }`}
+          >
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
+
+      {children}
+    </main>
+  );
+}
+
+export function DashboardFallback() {
+  return <main className="mx-auto max-w-3xl px-6 py-10 text-sm text-zinc-500">Loading dashboard…</main>;
+}

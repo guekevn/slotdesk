@@ -42,3 +42,23 @@ export async function signUpUser(label: string) {
   }
   return { client, email, userId: data.user!.id };
 }
+
+/** An owner with a fresh business and one staff member who accepted an invite. */
+export async function createTeam(label: string) {
+  const owner = await signUpUser(`${label}-owner`);
+  const staff = await signUpUser(`${label}-staff`);
+  const { data: businessId, error } = await owner.client.rpc("create_business", {
+    p_name: `${label} Salon`,
+    p_slug: uniqueSlug(label),
+  });
+  if (error) throw error;
+  const { data: invite, error: inviteError } = await owner.client
+    .from("invitations")
+    .insert({ business_id: businessId, email: staff.email, invited_by: owner.userId })
+    .select("token")
+    .single();
+  if (inviteError) throw inviteError;
+  const { error: acceptError } = await staff.client.rpc("accept_invitation", { p_token: invite.token });
+  if (acceptError) throw acceptError;
+  return { owner, staff, businessId: businessId as string };
+}
