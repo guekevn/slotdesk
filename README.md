@@ -25,7 +25,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 - [x] Stage 1: setup (Next.js, Supabase clients, Playwright, CI)
 - [x] Stage 2: accounts, businesses, owner/staff roles, staff invitations
 - [x] Stage 3: services, staff assignments and weekly working hours
-- [ ] Stage 4: public booking page, no double bookings
+- [x] Stage 4: public booking page (no customer account), no double bookings
 - [ ] Stage 5: dashboard and revenue
 - [ ] Stage 6: Stripe deposits (test mode)
 - [ ] Stage 7: hardening, case study
@@ -45,6 +45,20 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 - Services are archived, not deleted, so past bookings keep their service.
 - Covered by `e2e/rls-services.spec.ts` (database) and `e2e/services-hours.spec.ts` (browser).
 
+## Booking engine (stage 4)
+- Customers book at `/book/<slug>` without an account: service, person (or anyone), day, time, details.
+- **No double bookings, enforced by Postgres:** an exclusion constraint on
+  `(staff_id, tstzrange(starts_at, ends_at))` for non-cancelled bookings. Two customers submitting
+  the same slot at the same instant cannot both succeed; the loser gets a clear "just booked" message.
+  The rule is per person, so someone who works at two businesses cannot be double-booked either.
+- `create_booking()` re-checks everything server-side: active service, staff assigned to it, inside
+  working hours, on the 15-minute grid, in the future, at most 60 days ahead.
+- Anti-abuse: at most 3 upcoming bookings per email per business.
+- Privacy: anonymous visitors cannot read the bookings table; the public page never returns staff
+  emails; each customer sees only their own booking through an unguessable link, where they can cancel.
+- Tested in `e2e/booking-db.spec.ts` (10 parallel requests for one slot: exactly 1 wins) and
+  `e2e/booking-ui.spec.ts` (two customers in two browsers race for the same time).
+
 ## Run locally
 1. `npm install`
 2. Copy `.env.example` to `.env.local` and fill in your Supabase project URL and anon key.
@@ -60,4 +74,4 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no output |
 | `npm run build` | Production build |
-| `npm run test:e2e` | Playwright tests (starts the app itself). Tests that need Supabase skip without real credentials. Set `E2E_PORT` if port 3000 is busy. Each run signs up about 12 test users, so many runs in a row can hit the Supabase sign-up rate limit. |
+| `npm run test:e2e` | Playwright tests (starts the app itself). Tests that need Supabase skip without real credentials. Set `E2E_PORT` if port 3000 is busy. Each run signs up about 24 test users, so many runs in a row can hit the Supabase sign-up rate limit. |

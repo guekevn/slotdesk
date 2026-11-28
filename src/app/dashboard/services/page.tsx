@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { Card } from "@/components/ui";
 import { getMembers } from "@/lib/data";
@@ -37,6 +38,13 @@ async function Services({ searchParams }: { searchParams: PageProps<"/dashboard/
 
   return (
     <DashboardShell current={current} businesses={businesses} email={user.email ?? ""} active="/dashboard/services">
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        Public booking page:{" "}
+        <Link href={`/book/${current.slug}`} className="font-medium underline" target="_blank">
+          /book/{current.slug}
+        </Link>{" "}
+        (shows active services that have at least one person assigned)
+      </p>
       {isOwner && (
         <section className="rounded-lg border border-zinc-200 p-5 dark:border-zinc-800">
           <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-zinc-50">Add a service</h2>
