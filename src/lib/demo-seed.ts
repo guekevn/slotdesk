@@ -67,8 +67,13 @@ async function ensureUser(admin: SupabaseClient, email: string, fullName: string
   if (error) throw error;
   const existing = list.users.find((u) => u.email === email);
   if (existing) {
-    await admin.auth.admin.updateUserById(existing.id, { password, user_metadata: { full_name: fullName } });
-    await admin.from("profiles").update({ full_name: fullName }).eq("id", existing.id);
+    const { error: updateError } = await admin.auth.admin.updateUserById(existing.id, {
+      password,
+      user_metadata: { full_name: fullName },
+    });
+    if (updateError) throw updateError;
+    const { error: profileError } = await admin.from("profiles").update({ full_name: fullName }).eq("id", existing.id);
+    if (profileError) throw profileError;
     return existing.id;
   }
   const { data, error: createError } = await admin.auth.admin.createUser({
@@ -91,13 +96,15 @@ export async function resetDemo(url: string, secretKey: string, now = Date.now()
   for (const s of DEMO.staff) staffIds.push(await ensureUser(admin, s.email, s.name, DEMO.password));
 
   // 2. Wipe the previous demo business. Bookings first (they reference services).
-  const { data: old } = await admin.from("businesses").select("id").eq("slug", DEMO.slug).maybeSingle();
+  const { data: old, error: oldError } = await admin.from("businesses").select("id").eq("slug", DEMO.slug).maybeSingle();
+  if (oldError) throw oldError;
   if (old) {
     for (const table of ["bookings", "invitations", "working_hours", "staff_services", "services"]) {
       const { error } = await admin.from(table).delete().eq("business_id", old.id);
       if (error) throw error;
     }
-    await admin.from("memberships").delete().eq("business_id", old.id);
+    const { error: memberError } = await admin.from("memberships").delete().eq("business_id", old.id);
+    if (memberError) throw memberError;
     const { error } = await admin.from("businesses").delete().eq("id", old.id);
     if (error) throw error;
   }
@@ -131,9 +138,10 @@ export async function resetDemo(url: string, secretKey: string, now = Date.now()
     .select("id, duration_minutes, price_cents");
   if (svcError) throw svcError;
 
-  await admin.from("staff_services").insert(
+  const { error: assignError } = await admin.from("staff_services").insert(
     services.flatMap((s) => team.map((user_id) => ({ business_id: businessId, service_id: s.id, user_id }))),
   );
+  if (assignError) throw assignError;
 
   // Staff: Tue-Sat 09:00-12:00 + 13:00-18:00. Owner: Thu-Sat 10:00-16:00.
   const hours = [

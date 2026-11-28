@@ -32,13 +32,18 @@ type Row = {
 export async function sendBookingConfirmation(bookingId: string) {
   if (!emailConfigured()) return false;
   const admin = createAdminClient();
-  const { data } = await admin
+  const { data, error } = await admin
     .from("bookings")
     .select(
       "id, manage_token, status, locale, customer_name, customer_email, starts_at, ends_at, price_cents, deposit_cents, paid_at, staff_id, businesses ( name, timezone, currency ), services ( name )",
     )
     .eq("id", bookingId)
     .maybeSingle();
+  if (error) {
+    // The booking itself succeeded; a missing email must not break it, but must be visible.
+    console.error("booking email: could not read booking", bookingId, error.message);
+    return false;
+  }
   const b = data as unknown as Row | null;
   if (!b || b.status !== "confirmed" || !b.businesses) return false;
 

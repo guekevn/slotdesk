@@ -37,13 +37,14 @@ type PayableBooking = {
 
 async function bookingByToken(token: string) {
   const admin = createAdminClient();
-  const { data } = await admin
+  const { data, error } = await admin
     .from("bookings")
     .select(
       "id, status, deposit_cents, hold_expires_at, paid_at, refunded_at, customer_email, stripe_session_id, stripe_payment_intent, starts_at, businesses ( name, currency ), services ( name )",
     )
     .eq("manage_token", token)
     .maybeSingle();
+  if (error) throw error; // a failed read must never look like "no such booking"
   return data as unknown as PayableBooking | null;
 }
 
@@ -89,7 +90,15 @@ export async function startCheckout(token: string, origin: string): Promise<stri
     },
   );
 
-  await createAdminClient().from("bookings").update({ stripe_session_id: session.id }).eq("id", booking.id);
+  const { error } = await createAdminClient()
+    .from("bookings")
+    .update({ stripe_session_id: session.id })
+    .eq("id", booking.id);
+  if (error) {
+    // Without the session id we could not expire it on cancel: close it now instead.
+    await s.checkout.sessions.expire(session.id);
+    throw error;
+  }
   return session.url;
 }
 
@@ -115,12 +124,14 @@ export async function syncCheckoutSession(sessionId: string) {
   if (result === "confirmed") await sendBookingConfirmation(bookingId);
   if (result === "already_paid" && paymentIntent) {
     // A second, different payment for the same booking (e.g. two tabs): give it back.
-    const { data: bk } = await createAdminClient()
+    const { data: bk, error: readError } = await createAdminClient()
       .from("bookings")
       .select("stripe_payment_intent")
       .eq("id", bookingId)
       .single();
-    if (bk?.stripe_payment_intent !== paymentIntent) {
+    // A failed read must not refund the payment that actually confirmed the booking.
+    if (readError) throw readError;
+    if (bk.stripe_payment_intent !== paymentIntent) {
       await getStripe().refunds.create({ payment_intent: paymentIntent }, { idempotencyKey: `refund-${paymentIntent}` });
       return "duplicate_refunded";
     }
@@ -131,18 +142,24 @@ export async function syncCheckoutSession(sessionId: string) {
 /** Full refund of the deposit, at most once per booking. */
 export async function refundBooking(bookingId: string) {
   const admin = createAdminClient();
-  const { data: bk } = await admin
+  const { data: bk, error } = await admin
     .from("bookings")
     .select("stripe_payment_intent, paid_at, refunded_at")
     .eq("id", bookingId)
     .single();
-  if (!bk?.paid_at || bk.refunded_at || !bk.stripe_payment_intent) return false;
+  if (error) throw error;
+  if (!bk.paid_at || bk.refunded_at || !bk.stripe_payment_intent) return false;
 
   await getStripe().refunds.create(
     { payment_intent: bk.stripe_payment_intent },
     { idempotencyKey: `refund-${bookingId}` },
   );
-  await admin.from("bookings").update({ refunded_at: new Date().toISOString() }).eq("id", bookingId);
+  // The refund itself is idempotent, so a failed write here is safe to retry.
+  const { error: writeError } = await admin
+    .from("bookings")
+    .update({ refunded_at: new Date().toISOString() })
+    .eq("id", bookingId);
+  if (writeError) throw writeError;
   return true;
 }
 

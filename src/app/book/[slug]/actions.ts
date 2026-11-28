@@ -56,12 +56,14 @@ export async function createBooking(_prev: BookState, formData: FormData): Promi
   }
 
   const admin = createAdminClient();
-  const { data: created } = await admin
+  const { data: created, error: localeError } = await admin
     .from("bookings")
     .update({ locale })
     .eq("manage_token", token)
     .select("id, status")
     .single();
+  // The booking exists either way; only the email language and the email depend on this.
+  if (localeError) console.error("booking: could not save locale", localeError.message);
 
   const { data: view } = await supabase.rpc("get_booking", { p_token: token });
   if ((view as BookingView | null)?.status === "pending_payment") {
