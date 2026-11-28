@@ -6,3 +6,13 @@ test("the demo reset endpoint is closed outside demo mode", async ({ request }) 
   const res = await request.get("/api/demo/reset", { headers: { authorization: "Bearer guess" } });
   expect(res.status()).toBe(404);
 });
+
+test("security headers are sent", async ({ request }) => {
+  const res = await request.get("/");
+  const h = res.headers();
+  expect(h["x-frame-options"]).toBe("DENY");
+  expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(h["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(h["x-content-type-options"]).toBe("nosniff");
+  expect(h["x-powered-by"]).toBeUndefined();
+});

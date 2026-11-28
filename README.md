@@ -28,7 +28,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 - [x] Stage 4: public booking page (no customer account), no double bookings
 - [x] Stage 5: bookings dashboard, status changes, revenue overview
 - [x] Stage 6: Stripe deposits (test mode)
-- [ ] Stage 7: hardening, case study
+- [x] Stage 7: production hardening (settings, bot protection, password reset, emails, demo data, CI, mobile, security headers)
 
 ## Security model (stage 2)
 - RLS on every table: a user only sees businesses they belong to.
@@ -93,6 +93,18 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 - Dates, times and money follow the language: "Mon, Nov 30 · 09:00 · $25.00" vs
   "Sen, 30 Nov · 09.00 · US$25,00". Server-side error messages are translated too.
 - Tested in `e2e/i18n.spec.ts`.
+
+## Production hardening (stage 7)
+- **Bot protection:** browsers can no longer call `create_booking()`; only the server can, after
+  verifying Cloudflare Turnstile. Without keys a Vercel production deployment refuses bookings.
+- **Password reset** following the Supabase SSR flow (`/auth/confirm` + `verifyOtp`).
+- **Confirmation email** with the manage link, in the customer's language, sent once per booking.
+- **Settings:** business name, time zone (validated by the database), currency, deposit.
+- **Demo data** rebuilt daily by Vercel Cron; demo banner with the Stripe test card.
+- **CI** runs every test against a throwaway local Supabase in Docker, plus the Supabase advisors.
+- **Security headers:** no framing, strict referrer policy (booking links carry a token), nosniff.
+- **Mobile:** checked with screenshots at 390 px; tabs scroll, chart renders at real size.
+- Deployment steps: [docs/deploy.md](docs/deploy.md).
 
 ## Run locally
 1. `npm install`
