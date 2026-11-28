@@ -1,5 +1,7 @@
 import { Suspense } from "react";
+import { fmt } from "@/i18n";
 import { getDictionary } from "@/i18n/server";
+import { DEMO } from "@/lib/demo-seed";
 import { safeNextPath } from "@/lib/safe-next";
 import { AuthForm } from "../auth-form";
 
@@ -18,6 +20,14 @@ async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["
   return (
     <div lang={locale} className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">{t.auth.loginTitle}</h1>
+      {process.env.NEXT_PUBLIC_DEMO_MODE === "1" && (
+        <div className="rounded-md border border-dashed border-zinc-300 p-3 text-sm dark:border-zinc-700" data-testid="demo-login">
+          <p className="font-medium">{t.demo.loginTitle}</p>
+          <p className="text-zinc-600 dark:text-zinc-400">
+            {fmt(t.demo.loginBody, { email: DEMO.owner.email, password: DEMO.password })}
+          </p>
+        </div>
+      )}
       <AuthForm mode="login" t={t.auth} next={next ? safeNextPath(next) : undefined} />
     </div>
   );

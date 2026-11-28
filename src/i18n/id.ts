@@ -248,6 +248,12 @@ export const id: Dictionary = {
     errBot: "Konfirmasi dulu bahwa kamu bukan robot, lalu coba lagi.",
     errNoPayments: "Pembayaran online belum disiapkan untuk bisnis ini. Silakan hubungi mereka langsung.",
   },
+  demo: {
+    banner: "Demo langsung. Pembayaran memakai Stripe mode test: kartu 4242 4242 4242 4242, tanggal kedaluwarsa kapan saja di masa depan, CVC bebas. Data di-reset setiap hari.",
+    tryBooking: "Booking di toko demo",
+    loginTitle: "Coba dashboard pemilik",
+    loginBody: "Email {email} · kata sandi {password}",
+  },
   email: {
     subject: "Booking terkonfirmasi: {service} di {business}",
     heading: "Booking kamu terkonfirmasi",

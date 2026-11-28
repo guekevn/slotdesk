@@ -248,6 +248,12 @@ export const en = {
     errBot: "Please confirm you are not a robot, then try again.",
     errNoPayments: "Online payment is not set up for this business yet. Please contact them directly.",
   },
+  demo: {
+    banner: "Live demo. Payments use Stripe test mode: card 4242 4242 4242 4242, any future date, any CVC. Data resets daily.",
+    tryBooking: "Book at the demo shop",
+    loginTitle: "Try the owner dashboard",
+    loginBody: "Email {email} · password {password}",
+  },
   email: {
     subject: "Booking confirmed: {service} at {business}",
     heading: "Your booking is confirmed",
