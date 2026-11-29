@@ -249,6 +249,7 @@ export const id: Dictionary = {
     errNoPayments: "Pembayaran online belum disiapkan untuk bisnis ini. Silakan hubungi mereka langsung.",
   },
   demo: {
+    errPasswordLocked: "Password demo sama untuk semua pengunjung, jadi tidak bisa diganti. Daftar akun sendiri untuk mencoba ganti password.",
     banner: "Demo langsung. Pembayaran memakai Stripe mode test: kartu 4242 4242 4242 4242, tanggal kedaluwarsa kapan saja di masa depan, CVC bebas. Data di-reset setiap hari.",
     tryBooking: "Booking di toko demo",
     loginTitle: "Coba dashboard pemilik",

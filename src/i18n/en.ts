@@ -249,6 +249,7 @@ export const en = {
     errNoPayments: "Online payment is not set up for this business yet. Please contact them directly.",
   },
   demo: {
+    errPasswordLocked: "The demo password stays the same for every visitor. Sign up to try changing a password.",
     banner: "Live demo. Payments use Stripe test mode: card 4242 4242 4242 4242, any future date, any CVC. Data resets daily.",
     tryBooking: "Book at the demo shop",
     loginTitle: "Try the owner dashboard",

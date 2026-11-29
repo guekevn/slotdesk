@@ -9,12 +9,20 @@ export const DEMO = {
   currency: "USD",
   depositPercent: 20,
   password: "slotdesk-demo-2026",
-  owner: { email: "owner@demo.slotdesk.app", name: "Maya Brooks" },
+  // example.com is reserved (RFC 2606): a "forgot password" on a demo account can
+  // never mail a real third party.
+  owner: { email: "demo-owner@example.com", name: "Maya Brooks" },
   staff: [
-    { email: "rafi@demo.slotdesk.app", name: "Rafi Santoso" },
-    { email: "dewi@demo.slotdesk.app", name: "Dewi Lestari" },
+    { email: "demo-rafi@example.com", name: "Rafi Santoso" },
+    { email: "demo-dewi@example.com", name: "Dewi Lestari" },
   ],
 } as const;
+
+/** True for the shared demo logins, whose password every visitor must keep using. */
+export function isDemoAccount(email: string | null | undefined) {
+  const e = (email ?? "").toLowerCase();
+  return e === DEMO.owner.email || DEMO.staff.some((s) => s.email === e);
+}
 
 const SERVICES = [
   { name: "Haircut", duration_minutes: 30, price_cents: 3500 },
