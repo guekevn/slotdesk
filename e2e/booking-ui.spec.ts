@@ -81,3 +81,27 @@ test.describe("public booking page", () => {
     await expect(times.getByRole("link", { name: "09:00", exact: true })).toBeVisible();
   });
 });
+
+test.describe("page changes", () => {
+  test.skip(!hasSupabase || !hasServerKey, "needs Supabase and SUPABASE_SECRET_KEY (bookings are server-only)");
+
+  test("a slow step shows the loading indicator until the next page arrives", async ({ page }) => {
+    const { slug } = await setUpShop("ui-progress");
+    await page.goto(`/book/${slug}`);
+    await page.waitForLoadState("networkidle");
+    // Hold back the server's answer for each page change.
+    await page.route(
+      (url) => url.searchParams.has("_rsc"),
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      },
+    );
+    const progress = page.getByTestId("navigation-progress");
+    await page.getByRole("region", { name: "Choose a service" }).getByRole("link", { name: /Haircut/ }).click();
+    await expect(progress).toBeVisible();
+    await expect(progress).toHaveText("Loading…");
+    await expect(page.getByRole("region", { name: "Choose who" })).toBeVisible({ timeout: 15_000 });
+    await expect(progress).toHaveCount(0);
+  });
+});

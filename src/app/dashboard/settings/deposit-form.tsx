@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { keepValuesOnSubmit } from "@/components/keep-values";
 import { Button, Field, FormError } from "@/components/ui";
 import type { Dictionary } from "@/i18n";
 import { setDeposit, type DepositState } from "./actions";
@@ -20,7 +21,7 @@ export function DepositForm({
 }) {
   const [state, action, pending] = useActionState<DepositState, FormData>(setDeposit, { error: null });
   return (
-    <form action={action} aria-label={t.depositTitle} className="flex flex-col gap-3">
+    <form action={action} onSubmit={keepValuesOnSubmit(action)} aria-label={t.depositTitle} className="flex flex-col gap-3">
       <input type="hidden" name="business_id" value={businessId} />
       <div className="flex items-end gap-3">
         <div className="w-40">

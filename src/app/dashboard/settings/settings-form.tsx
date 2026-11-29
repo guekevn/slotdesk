@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { keepValuesOnSubmit } from "@/components/keep-values";
 import { Button, Field, FormError } from "@/components/ui";
 import type { Dictionary } from "@/i18n";
 import { saveSettings, type SettingsState } from "./actions";
@@ -14,7 +15,6 @@ export function SettingsForm({
   timezone,
   currency,
   timezones,
-  currencies,
   editable,
   t,
   common,
@@ -24,7 +24,6 @@ export function SettingsForm({
   timezone: string;
   currency: string;
   timezones: string[];
-  currencies: readonly string[];
   editable: boolean;
   t: Dictionary["settings"];
   common: Dictionary["common"];
@@ -32,7 +31,7 @@ export function SettingsForm({
   const [state, action, pending] = useActionState<SettingsState, FormData>(saveSettings, { error: null });
 
   return (
-    <form action={action} aria-label={t.title} className="flex flex-col gap-4">
+    <form action={action} onSubmit={keepValuesOnSubmit(action)} aria-label={t.title} className="flex flex-col gap-4">
       <input type="hidden" name="business_id" value={businessId} />
       <Field label={t.name} name="name" defaultValue={name} disabled={!editable} required />
       <label className="flex flex-col gap-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">
@@ -46,17 +45,15 @@ export function SettingsForm({
         </select>
         <span className="text-xs font-normal text-zinc-500">{t.timezoneHelp}</span>
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">
-        {t.currency}
-        <select name="currency" defaultValue={currency} disabled={!editable} className={`${select} w-40`}>
-          {currencies.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-        <span className="text-xs font-normal text-zinc-500">{t.currencyHelp}</span>
-      </label>
+      {/* Fixed at creation: prices, bookings and paid deposits are amounts in this currency. */}
+      <div className="flex flex-col gap-1">
+        <div className="w-40">
+          <Field label={t.currency} value={currency} readOnly disabled aria-describedby="currency-help" />
+        </div>
+        <span id="currency-help" className="text-xs text-zinc-500">
+          {t.currencyHelp}
+        </span>
+      </div>
       {editable && (
         <>
           <FormError message={state.error} />

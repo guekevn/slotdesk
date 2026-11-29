@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/navigation-progress";
 import { Suspense } from "react";
 import { Card } from "@/components/ui";
 import { addDays, formatDay, formatTime, isDate, localDate, requestTime, startOfLocalDay } from "@/lib/booking";

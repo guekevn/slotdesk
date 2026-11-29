@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/navigation-progress";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import {
@@ -18,6 +18,7 @@ import { getDictionary } from "@/i18n/server";
 import { formatPrice } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { DetailsForm } from "./details-form";
+import { Loading } from "@/components/ui";
 
 export const metadata = { title: "Book an appointment | SlotDesk" };
 
@@ -27,7 +28,7 @@ type Params = PageProps<"/book/[slug]">["params"];
 export default function BookPage(props: PageProps<"/book/[slug]">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-10">
-      <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
+      <Suspense fallback={<Loading />}>
         <Booking params={props.params} searchParams={props.searchParams} />
       </Suspense>
     </main>

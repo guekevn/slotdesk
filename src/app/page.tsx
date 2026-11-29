@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/navigation-progress";
 import { Suspense } from "react";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { dictionaryFor, type Dictionary, type Locale } from "@/i18n";

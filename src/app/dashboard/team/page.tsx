@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/navigation-progress";
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { Card } from "@/components/ui";

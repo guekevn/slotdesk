@@ -17,7 +17,9 @@ test("login links to password reset; the reset page needs a valid link", async (
   await page.goto("/reset-password");
   await expect(page).toHaveURL(/\/login\?next=%2Freset-password/);
 
-  // Open redirects through ?next= are refused.
+  // Open redirects through ?next= are refused. A failed link that is not a password
+  // reset (a sign-up confirmation) lands on the login page.
   await page.goto("/auth/confirm?code=bogus&next=//evil.example.com");
-  await expect(page).toHaveURL(/localhost:\d+\/forgot-password/);
+  await expect(page).toHaveURL(/localhost:\d+\/login\?error=link/);
+  await expect(page.getByRole("alert").filter({ hasText: "confirmation link" })).toBeVisible();
 });

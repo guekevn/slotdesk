@@ -1,7 +1,7 @@
-import Link from "next/link";
+import { Link } from "@/components/navigation-progress";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Button } from "@/components/ui";
+import { Button, Loading } from "@/components/ui";
 import { formatDateTime, formatTime, isUuid, type BookingView } from "@/lib/booking";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { fmt } from "@/i18n";
@@ -16,7 +16,7 @@ export const metadata = { title: "Your booking | SlotDesk" };
 export default function BookingPage(props: PageProps<"/booking/[token]">) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-6 py-16">
-      <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
+      <Suspense fallback={<Loading />}>
         <BookingDetails params={props.params} searchParams={props.searchParams} />
       </Suspense>
     </main>

@@ -4,7 +4,7 @@ import { safeNextPath } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Landing point for links in Supabase auth emails (password reset).
+ * Landing point for links in Supabase auth emails (password reset, sign-up confirmation).
  * - Recommended template: /auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password
  * - Default template (PKCE): Supabase redirects here with ?code=...
  */
@@ -25,7 +25,9 @@ export async function GET(request: NextRequest) {
 
   const target = request.nextUrl.clone();
   target.search = "";
-  target.pathname = ok ? next : "/forgot-password";
+  // A failed reset link leads to a new request; a failed sign-up link to the login
+  // (Supabase confirms the address before redirecting, so logging in usually works).
+  target.pathname = ok ? next : next === "/reset-password" ? "/forgot-password" : "/login";
   if (!ok) target.searchParams.set("error", "link");
   return NextResponse.redirect(target);
 }

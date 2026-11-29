@@ -1,7 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import { Link } from "@/components/navigation-progress";
 import { useActionState } from "react";
+import { keepValuesOnSubmit } from "@/components/keep-values";
+import { PasswordField } from "@/components/password-field";
 import { Button, Field, FormError } from "@/components/ui";
 import type { Dictionary } from "@/i18n";
 import { logIn, signUp, type FormState } from "./actions";
@@ -14,14 +16,14 @@ export function AuthForm({ mode, next, t }: { mode: "login" | "signup"; next?: s
   const otherHref = `${isSignup ? "/login" : "/signup"}${next ? `?next=${encodeURIComponent(next)}` : ""}`;
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form action={action} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-4">
       {next && <input type="hidden" name="next" value={next} />}
       {isSignup && <Field label={t.yourName} name="full_name" autoComplete="name" />}
       <Field label={t.email} name="email" type="email" autoComplete="email" required />
-      <Field
+      <PasswordField
         label={t.password}
+        toggleLabel={t.showPassword}
         name="password"
-        type="password"
         autoComplete={isSignup ? "new-password" : "current-password"}
         minLength={8}
         required

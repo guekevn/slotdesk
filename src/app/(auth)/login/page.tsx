@@ -16,10 +16,15 @@ export default function Page(props: PageProps<"/login">) {
 }
 
 async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
-  const [{ next }, { locale, t }] = await Promise.all([searchParams, getDictionary()]);
+  const [{ next, error }, { locale, t }] = await Promise.all([searchParams, getDictionary()]);
   return (
     <div lang={locale} className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">{t.auth.loginTitle}</h1>
+      {error === "link" && (
+        <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          {t.auth.errConfirmLink}
+        </p>
+      )}
       {process.env.NEXT_PUBLIC_DEMO_MODE === "1" && (
         <div className="rounded-md border border-dashed border-zinc-300 p-3 text-sm dark:border-zinc-700" data-testid="demo-login">
           <p className="font-medium">{t.demo.loginTitle}</p>

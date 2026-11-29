@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
+import { keepValuesOnSubmit } from "@/components/keep-values";
+import { PasswordField } from "@/components/password-field";
 import { Button, Field, FormError } from "@/components/ui";
 import type { Dictionary } from "@/i18n";
 import { requestReset, setNewPassword, type PasswordState } from "./password-actions";
@@ -15,7 +17,7 @@ export function ForgotForm({ t }: { t: Dictionary["auth"] }) {
     );
   }
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form action={action} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-4">
       <Field label={t.email} name="email" type="email" autoComplete="email" required />
       <FormError message={state.error} />
       <Button type="submit" disabled={pending}>
@@ -28,8 +30,15 @@ export function ForgotForm({ t }: { t: Dictionary["auth"] }) {
 export function ResetForm({ t }: { t: Dictionary["auth"] }) {
   const [state, action, pending] = useActionState<PasswordState, FormData>(setNewPassword, { error: null });
   return (
-    <form action={action} className="flex flex-col gap-4">
-      <Field label={t.newPassword} name="password" type="password" autoComplete="new-password" minLength={8} required />
+    <form action={action} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-4">
+      <PasswordField
+        label={t.newPassword}
+        toggleLabel={t.showPassword}
+        name="password"
+        autoComplete="new-password"
+        minLength={8}
+        required
+      />
       <FormError message={state.error} />
       <Button type="submit" disabled={pending}>
         {pending ? t.wait : t.resetSave}

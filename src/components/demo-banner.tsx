@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/navigation-progress";
 import { getDictionary } from "@/i18n/server";
 import { DEMO } from "@/lib/demo-seed";
 

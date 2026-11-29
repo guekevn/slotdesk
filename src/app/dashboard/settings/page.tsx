@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { Card } from "@/components/ui";
-import { CURRENCIES } from "@/lib/format";
 import { paymentsConfigured } from "@/lib/payments";
 import { createClient } from "@/lib/supabase/server";
 import { DashboardFallback, DashboardShell, loadDashboard } from "../shell";
@@ -42,7 +41,6 @@ async function Settings({ searchParams }: { searchParams: PageProps<"/dashboard/
           timezone={current.timezone}
           currency={current.currency}
           timezones={timezones}
-          currencies={CURRENCIES}
           editable={isOwner}
           t={t.settings}
           common={t.common}

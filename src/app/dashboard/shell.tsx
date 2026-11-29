@@ -1,9 +1,10 @@
-import Link from "next/link";
+import { Link } from "@/components/navigation-progress";
 import { redirect } from "next/navigation";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import type { Dictionary, Locale } from "@/i18n";
 import { getDictionary } from "@/i18n/server";
 import { getMyBusinesses, getUser, type MyBusiness } from "@/lib/data";
+import { Loading } from "@/components/ui";
 
 const TABS = [
   { href: "/dashboard", key: "bookings" },
@@ -101,5 +102,9 @@ export function DashboardShell({
 }
 
 export function DashboardFallback() {
-  return <main className="mx-auto max-w-3xl px-6 py-10 text-sm text-zinc-500">Loading…</main>;
+  return (
+    <main className="mx-auto max-w-3xl px-6 py-10">
+      <Loading />
+    </main>
+  );
 }

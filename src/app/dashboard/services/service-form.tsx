@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
+import { keepValuesOnSubmit } from "@/components/keep-values";
 import { Button, Field, FormError } from "@/components/ui";
 import { fmt, type Dictionary } from "@/i18n";
 import type { Member } from "@/lib/data";
@@ -29,10 +30,16 @@ export function ServiceForm({
     service ? updateService : createService,
     { error: null },
   );
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!service && state.saved && !state.error) formRef.current?.reset();
+  }, [service, state]);
 
   return (
     <form
+      ref={formRef}
       action={action}
+      onSubmit={keepValuesOnSubmit(action)}
       aria-label={service ? fmt(t.formEdit, { name: service.name }) : t.formAdd}
       className="flex flex-col gap-3"
     >

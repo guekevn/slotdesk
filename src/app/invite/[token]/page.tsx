@@ -1,7 +1,7 @@
-import Link from "next/link";
+import { Link } from "@/components/navigation-progress";
 import { Suspense } from "react";
 import { LanguageSwitcher } from "@/components/language-switcher";
-import { Button } from "@/components/ui";
+import { Button, Loading } from "@/components/ui";
 import { fmt, type Locale } from "@/i18n";
 import { getDictionary } from "@/i18n/server";
 import { getUser } from "@/lib/data";
@@ -31,7 +31,7 @@ export default function InvitePage(props: PageProps<"/invite/[token]">) {
     <Suspense
       fallback={
         <Shell>
-          <p className="text-sm text-zinc-500">Loading…</p>
+          <Loading />
         </Shell>
       }
     >

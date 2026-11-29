@@ -16,7 +16,9 @@ and the Stripe webhook need the Vercel URL, so Vercel comes before them.
      built-in mailer only delivers to your own team's addresses.
    - **Leaked password protection** on.
    - URL configuration (after step 2): Site URL `https://<your-domain>`, Redirect URLs
-     `https://<your-domain>/**`.
+     `https://<your-domain>/**`. Email links go to `/auth/confirm` on the site that sent
+     them; a URL missing from this list falls back to the Site URL, which is
+     `http://localhost:3000` on a new project.
    - Email template "Reset password" (editable only with custom SMTP, step 6): link to
      `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`.
      The default template works too (it lands on `/auth/confirm?code=...`), but only in

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { keepValuesOnSubmit } from "@/components/keep-values";
 import { Button, FormError } from "@/components/ui";
 import { fmt, type Dictionary } from "@/i18n";
 import { WEEKDAYS } from "@/lib/format";
@@ -32,7 +33,7 @@ export function HoursForm({
   const [state, action, pending] = useActionState<HoursFormState, FormData>(saveHours, { error: null });
 
   return (
-    <form action={action} aria-label={fmt(t.formLabel, { name })} className="flex flex-col gap-3">
+    <form action={action} onSubmit={keepValuesOnSubmit(action)} aria-label={fmt(t.formLabel, { name })} className="flex flex-col gap-3">
       <input type="hidden" name="business_id" value={businessId} />
       <input type="hidden" name="user_id" value={userId} />
       <div className="flex flex-col gap-3 text-sm sm:gap-1">

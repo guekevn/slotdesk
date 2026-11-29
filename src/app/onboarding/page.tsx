@@ -4,13 +4,14 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { getDictionary } from "@/i18n/server";
 import { getMyBusinesses } from "@/lib/data";
 import { OnboardingForm } from "./onboarding-form";
+import { Loading } from "@/components/ui";
 
 export const metadata = { title: "Set up your business | SlotDesk" };
 
 export default function OnboardingPage(props: PageProps<"/onboarding">) {
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-6 px-6 py-16">
-      <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
+      <Suspense fallback={<Loading />}>
         <Onboarding searchParams={props.searchParams} />
       </Suspense>
     </main>
@@ -36,7 +37,7 @@ async function Onboarding({ searchParams }: { searchParams: PageProps<"/onboardi
         </div>
         <LanguageSwitcher locale={locale} label={t.common.language} />
       </div>
-      <OnboardingForm t={t.onboarding} />
+      <OnboardingForm t={t.onboarding} defaultCurrency={locale === "id" ? "IDR" : "USD"} />
     </div>
   );
 }
