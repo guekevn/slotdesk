@@ -17,8 +17,11 @@ and the Stripe webhook need the Vercel URL, so Vercel comes before them.
    - **Leaked password protection** on.
    - URL configuration (after step 2): Site URL `https://<your-domain>`, Redirect URLs
      `https://<your-domain>/**`.
-   - Email template "Reset password": link to
-     `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`
+   - Email template "Reset password" (editable only with custom SMTP, step 6): link to
+     `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`.
+     The default template works too (it lands on `/auth/confirm?code=...`), but only in
+     the browser that asked for the reset. Without custom SMTP, Supabase only emails
+     your own team's addresses.
 
 ## 2. Vercel
 Import the GitHub repository and set these environment variables (Production):
