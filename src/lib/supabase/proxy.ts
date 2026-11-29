@@ -50,7 +50,15 @@ export async function updateSession(request: NextRequest) {
     return r;
   }
   if (signedIn && AUTH_PAGES.includes(pathname)) {
-    return redirectTo("/dashboard");
+    // getClaims only checks the token's signature. Pages ask the Auth server, so a session
+    // revoked there (a password change, a sign-out elsewhere) would bounce forever between
+    // /login and /dashboard. Ask the server too before sending someone away from here,
+    // and drop the dead session so the login form shows.
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) return redirectTo("/dashboard");
+    await supabase.auth.signOut({ scope: "local" });
   }
   return response;
 }
