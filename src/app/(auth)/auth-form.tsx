@@ -4,8 +4,10 @@ import { Link } from "@/components/navigation-progress";
 import { useActionState } from "react";
 import { keepValuesOnSubmit } from "@/components/keep-values";
 import { PasswordField } from "@/components/password-field";
+import { EMAIL_MAX, NAME_MAX, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/auth-limits";
 import { Button, Field, FormError } from "@/components/ui";
 import type { Dictionary } from "@/i18n";
+import { authErrorText } from "./errors";
 import { logIn, signUp, type FormState } from "./actions";
 
 export function AuthForm({ mode, next, t }: { mode: "login" | "signup"; next?: string; t: Dictionary["auth"] }) {
@@ -16,16 +18,19 @@ export function AuthForm({ mode, next, t }: { mode: "login" | "signup"; next?: s
   const otherHref = `${isSignup ? "/login" : "/signup"}${next ? `?next=${encodeURIComponent(next)}` : ""}`;
 
   return (
+    // The browser checks required fields, email format and lengths first and shows its own
+    // popup; the server action checks the same again.
     <form action={action} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-4">
       {next && <input type="hidden" name="next" value={next} />}
-      {isSignup && <Field label={t.yourName} name="full_name" autoComplete="name" />}
-      <Field label={t.email} name="email" type="email" autoComplete="email" required />
+      {isSignup && <Field label={t.yourName} name="full_name" autoComplete="name" maxLength={NAME_MAX} required />}
+      <Field label={t.email} name="email" type="email" autoComplete="email" maxLength={EMAIL_MAX} required />
       <PasswordField
         label={t.password}
         toggleLabel={t.showPassword}
         name="password"
         autoComplete={isSignup ? "new-password" : "current-password"}
-        minLength={8}
+        minLength={PASSWORD_MIN}
+        maxLength={PASSWORD_MAX}
         required
       />
       {!isSignup && (
@@ -33,7 +38,7 @@ export function AuthForm({ mode, next, t }: { mode: "login" | "signup"; next?: s
           {t.forgotLink}
         </Link>
       )}
-      <FormError message={state.error} />
+      <FormError message={authErrorText(t, state.error)} />
       <Button type="submit" disabled={pending}>
         {pending ? t.wait : isSignup ? t.createAccount : t.logIn}
       </Button>

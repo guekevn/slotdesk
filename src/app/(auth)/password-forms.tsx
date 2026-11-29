@@ -5,6 +5,7 @@ import { keepValuesOnSubmit } from "@/components/keep-values";
 import { PasswordField } from "@/components/password-field";
 import { Button, Field, FormError } from "@/components/ui";
 import type { Dictionary } from "@/i18n";
+import { authErrorText } from "./errors";
 import { requestReset, setNewPassword, type PasswordState } from "./password-actions";
 
 export function ForgotForm({ t }: { t: Dictionary["auth"] }) {
@@ -19,7 +20,7 @@ export function ForgotForm({ t }: { t: Dictionary["auth"] }) {
   return (
     <form action={action} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-4">
       <Field label={t.email} name="email" type="email" autoComplete="email" required />
-      <FormError message={state.error} />
+      <FormError message={authErrorText(t, state.error)} />
       <Button type="submit" disabled={pending}>
         {pending ? t.wait : t.forgotSend}
       </Button>
@@ -39,7 +40,7 @@ export function ResetForm({ t }: { t: Dictionary["auth"] }) {
         minLength={8}
         required
       />
-      <FormError message={state.error} />
+      <FormError message={authErrorText(t, state.error)} />
       <Button type="submit" disabled={pending}>
         {pending ? t.wait : t.resetSave}
       </Button>
