@@ -4,7 +4,7 @@ A chat panel in the dashboard. An owner asks "who is booked on Tuesday?" or "wha
 earn last week?" and gets an answer from SlotDesk's own data. The assistant can also
 *propose* a booking status change; nothing changes until the owner clicks Confirm.
 
-Status: F1 and F2 done (API, tools, proposals and confirm, fake model, tests). F3 (the panel) is next.
+Status: F1 to F3 done (API, tools, proposals and confirm, fake model, the dashboard panel, tests). F4 (usage limits) is next.
 
 ## Scope of version 1
 
@@ -29,7 +29,7 @@ Status: F1 and F2 done (API, tools, proposals and confirm, fake model, tests). F
 | US-5 | Staff: own bookings only | Staff can change only their own bookings (`NOT_ALLOWED` otherwise, as in the dashboard) and never see revenue. |
 | US-6 | Owner: safe from hostile data | Customer fields (`customer_name`, `customer_email`, `customer_phone`; there is no notes field) are data. Instructions in them trigger nothing. |
 | US-7 | Owner: costs stay bounded | Tokens and tool calls per question are capped; daily limits give a clear message, not an error. |
-| US-8 | Either language | Answers follow the question's language; all UI text is in `en.ts` and `id.ts`. |
+| US-8 | Either language | Answers follow the question's language; all UI text is in `en.ts` and `id.ts`. Switching the language changes the panel's own texts (errors, limits, cards) at once; earlier questions and answers stay as written (no translation call, decided 2026-11-30). |
 
 ## Architecture
 
@@ -144,8 +144,8 @@ that meets the target.
 | F0 | API key, monthly spend limit, env vars | key in `.env.local` and Vercel only | waiting: needed from F6 on |
 | F1 | `POST /api/assistant`, read tools, loop, fake model | read tools and limits pass in `e2e/assistant.spec.ts` | done |
 | F2 | `propose_status_change`, `assistant_proposals`, confirm endpoint | unknown, other users', used, expired and stale proposals are refused | done |
-| F3 | panel in `dashboard/shell.tsx`, card, loading and errors, i18n | US-3 works on desktop and mobile | next |
-| F4 | `assistant_usage`, per-user, per-IP and daily limits | advisors clean, limits show clear messages | |
+| F3 | panel in `dashboard/shell.tsx`, card, loading and errors, i18n | US-3 works on desktop and mobile (`e2e/assistant-panel.spec.ts`) | done |
+| F4 | `assistant_usage`, per-user, per-IP and daily limits | advisors clean, limits show clear messages | next |
 | F5 | fake-model specs for US-1 to US-7 | CI green with no API call | |
 | F6 | 30-case eval, runner, report | 27/30 and 4/4 injection | needs the API key |
 | F7 | demo release, video, case study, README | portfolio item ready | |
