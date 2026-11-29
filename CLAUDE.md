@@ -53,6 +53,7 @@ E2E_PORT=3001 npm run test:e2e   # when :3000 is already in use
   - Payment is confirmed only on the server, after re-reading the Checkout session from Stripe. Both the webhook and the success page confirm it, so payments work locally without `stripe listen`.
   - Refunds are automatic.
   - Only `sk_test_` keys are accepted.
+- **MCP server (`mcp/server.mts`).** Runs with plain Node (no build), signs in as a user (RLS applies) and changes statuses through `POST /api/bookings/status`. It may import only dependency-free modules such as `src/lib/dates.mts`, with the file extension. Tests: `e2e/mcp.spec.ts`.
 - **Pure logic in `src/lib`.** `stats.ts` (dashboard stats, time zone aware), `hours.ts`, `format.ts` (locale-aware dates and money), `booking.ts`, `booking-email.ts` + `email.ts` (Resend, optional), `demo-seed.ts`.
 - **i18n.** All text is in `src/i18n/en.ts` and `id.ts`. `id.ts` is typed as the English dictionary, so a missing or extra key fails the typecheck. Add every new string to both. The language is stored in a cookie and defaults to the browser's language. Server error messages are translated too.
 - **Charts.** Charts are plain SVG; the project uses no chart library.

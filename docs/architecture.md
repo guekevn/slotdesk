@@ -94,6 +94,20 @@ Deployment steps: [docs/deploy.md](docs/deploy.md).
 - **Mobile:** checked with screenshots at 390 px; tabs scroll, chart renders at real size.
 - Deployment steps: [docs/deploy.md](docs/deploy.md).
 
+## MCP server
+- `mcp/server.mts` is a stdio MCP server (official TypeScript SDK) that Node runs directly, without a
+  build step. Tools: `list_businesses`, `list_bookings`, `change_booking_status`.
+- It signs in with the person's email and password and fetches the public Supabase URL and key from
+  `GET /api/mcp/config`. Every read runs under that user's RLS; it never has the secret key.
+- Status changes call `POST /api/bookings/status` with the user's access token. That route and the
+  dashboard share `changeBookingStatus()` (`src/lib/booking-status.ts`), so a cancel by the business
+  refunds a paid deposit whichever way it arrives.
+- Shared date helpers live in `src/lib/dates.mts`, which has no imports so Node can load it as is.
+- Customer-typed fields come back under `customer` and the server instructions tell the model to treat
+  them as data only (prompt injection through a booking name).
+- Tested in `e2e/mcp.spec.ts`, which starts the server over stdio like Claude Desktop does: business
+  isolation at the server and at the database, staff limits, wrong password, unauthenticated API calls.
+
 ## User interface details
 - Forms keep what the user typed after a submit (React resets forms after an action, which put
   saved values back to their old state). See `src/components/keep-values.ts`.

@@ -39,12 +39,51 @@ money can move), and the shared logins cannot change their password.
 
 <img src="docs/screenshots/booking-mobile-id.png" alt="Booking page on a phone, in Bahasa Indonesia" width="300">
 
+## Ask Claude about your shop (MCP)
+SlotDesk includes an [MCP](https://modelcontextprotocol.io) server, so an owner or staff member can
+ask Claude in plain words and Claude works on the real data:
+
+> *"Who is booked tomorrow?"* · *"How much did we take last week?"* ·
+> *"Cancel Jamie Cruz's 9:00 on Tuesday."*
+
+| Tool | What it does |
+| --- | --- |
+| `list_businesses` | Your businesses, your role, and today's date in each one's time zone |
+| `list_bookings` | Bookings for a day or up to 31 days: time, customer, service, staff, status, price, deposit |
+| `change_booking_status` | Cancel (refunds a paid deposit), mark completed or no-show, or restore |
+
+**How it stays safe:** the server holds no secret key. It signs in as you, so the database's Row
+Level Security decides what it can see, and status changes go through the same server code as the
+dashboard, refund included. Customer-typed text (names, emails) is returned as data, and Claude is
+told never to follow instructions inside it. Proven in `e2e/mcp.spec.ts`: an owner's Claude cannot
+read or cancel another shop's bookings, and staff can change only their own.
+
+**Try it against the live demo** (needs Node.js 22.18 or newer):
+```bash
+git clone https://github.com/guekevn/slotdesk && cd slotdesk && npm install
+claude mcp add slotdesk -e SLOTDESK_EMAIL=demo-owner@example.com -e SLOTDESK_PASSWORD=slotdesk-demo-2026 -- node "$PWD/mcp/server.mts"
+```
+For Claude Desktop, add this to `claude_desktop_config.json` (Settings > Developer > Edit Config):
+```json
+{
+  "mcpServers": {
+    "slotdesk": {
+      "command": "node",
+      "args": ["C:/path/to/slotdesk/mcp/server.mts"],
+      "env": { "SLOTDESK_EMAIL": "demo-owner@example.com", "SLOTDESK_PASSWORD": "slotdesk-demo-2026" }
+    }
+  }
+}
+```
+`SLOTDESK_URL` points it at another SlotDesk deployment (default: the live demo).
+
 ## Key decisions
 | Decision | Why | Proof |
 | --- | --- | --- |
 | Business rules live in Postgres, not only in the app | A rule in the database holds for every client, including someone calling the API directly | 10 parallel requests for one slot create exactly 1 booking (`e2e/booking-db.spec.ts`) |
 | Each business is isolated with Row Level Security | Business A must never read business B's customers | Tests log in as a second account and attack the database API (`e2e/rls.spec.ts`) |
 | Payments are confirmed only on the server, after asking Stripe | A browser can fake a "paid" redirect; Stripe cannot | Real Stripe Checkout runs in the tests, in USD and in the customer's own currency (`e2e/deposits-stripe.spec.ts`) |
+| The AI assistant (MCP server) holds no secret key | It acts as the signed-in person, so even a confused or manipulated model cannot reach another shop's data | `e2e/mcp.spec.ts` tries it: the server will not list another shop's bookings, and the database refuses to change them |
 | Bookings are created by the server after a bot check | A public booking form is a spam target | Browsers have no permission to call `create_booking()` at all |
 | The currency is fixed when the business is created | Paid deposits are stored in that currency; switching USD to IDR would turn $50 into Rp 50 | The database refuses the change (`e2e/settings.spec.ts`) |
 | Table permissions are granted exactly, column by column | Hosted and local Supabase grant different defaults; nothing should depend on defaults | Migration `exact_table_privileges` and the Supabase security advisors in CI |
@@ -61,9 +100,9 @@ money can move), and the shared logins cannot change their password.
 
 ## How it is built and checked
 - **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, Auth, RLS) ·
-  Stripe Checkout · Cloudflare Turnstile · Playwright · GitHub Actions · Vercel.
-- **44 end-to-end tests in 16 Playwright specs,** against a real database: browser flows, database
-  security, payments with real Stripe Checkout in test mode.
+  Stripe Checkout · Cloudflare Turnstile · MCP (Model Context Protocol) · Playwright · GitHub Actions · Vercel.
+- **47 end-to-end tests in 17 Playwright specs,** against a real database: browser flows, database
+  security, payments with real Stripe Checkout in test mode, and the MCP server driven like Claude drives it.
 - **CI on every push:** lint, type check, build, all migrations on a fresh database, Supabase
   security advisors (any warning fails the build), then the full E2E suite.
 - **Three environments:** development, CI (a throwaway database per run) and the public demo, each
