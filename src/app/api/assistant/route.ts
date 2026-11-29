@@ -9,10 +9,11 @@ import { getMyBusinesses } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
 // The dashboard assistant. Runs as the signed-in user (cookie session, RLS applies) for a
-// business they belong to; the model only reads, through src/lib/assistant/tools.ts.
+// business they belong to. The model reads through src/lib/assistant/tools.ts and can
+// only propose status changes; ./confirm carries one out after the user's click.
 //   POST /api/assistant
 //   { "businessId": "<uuid>", "messages": [{ "role": "user" | "assistant", "content": "..." }] }
-// Answers { reply, outcome, toolCalls } or { error, message }.
+// Answers { reply, outcome, proposals, toolCalls } or { error, message }.
 
 const HISTORY = 10; // only the last messages are sent to the model
 
@@ -45,11 +46,12 @@ export async function POST(request: NextRequest) {
   if (!model) return fail(503, "not_configured", t.notConfigured);
 
   try {
-    const answer = await runAssistant(model, { supabase, business }, history);
+    const answer = await runAssistant(model, { supabase, business, proposals: [] }, history);
     const messages = { tool_limit: t.toolLimit, refused: t.refused, truncated: t.truncated } as const;
     return NextResponse.json({
-      reply: answer.outcome === "answered" ? answer.reply : messages[answer.outcome],
+      reply: answer.outcome === "answered" || answer.outcome === "proposed" ? answer.reply : messages[answer.outcome],
       outcome: answer.outcome,
+      proposals: answer.proposals,
       toolCalls: answer.toolCalls,
     });
   } catch (error) {

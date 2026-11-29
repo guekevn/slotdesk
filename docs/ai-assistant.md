@@ -4,7 +4,7 @@ A chat panel in the dashboard. An owner asks "who is booked on Tuesday?" or "wha
 earn last week?" and gets an answer from SlotDesk's own data. The assistant can also
 *propose* a booking status change; nothing changes until the owner clicks Confirm.
 
-Status: F1 done (chat loop and read tools, fake model, tests). F2 is next.
+Status: F1 and F2 done (API, tools, proposals and confirm, fake model, tests). F3 (the panel) is next.
 
 ## Scope of version 1
 
@@ -41,9 +41,9 @@ Status: F1 done (chat loop and read tools, fake model, tests). F2 is next.
 3. `runAssistant` (`src/lib/assistant/run.ts`) sends the last 10 messages, the system
    prompt (business name, time zone, currency, today's local date and weekday, role) and
    the tools to the model, and runs tool calls, at most 5 per question.
-4. Write actions (F2) come back only as proposal cards. Data changes through a separate
-   confirm endpoint after a click, via `changeBookingStatus()` (the dashboard's and the
-   MCP server's code path).
+4. Status changes come back only as proposal cards. A booking changes through a separate
+   confirm endpoint after a click, through `set_booking_status()` (the rules the dashboard
+   and the MCP server use).
 
 ### Tools
 
@@ -51,33 +51,45 @@ Status: F1 done (chat loop and read tools, fake model, tests). F2 is next.
 | --- | --- | --- | --- |
 | `list_bookings` | read | `date` (YYYY-MM-DD), `days` (1-31) | `src/lib/booking-list.mts`, shared with the MCP server |
 | `revenue_summary` | read, owners only | `from`, `to` (at most 92 days) | `summarizeRevenue()` in `src/lib/stats.ts`, same rules as the dashboard |
-| `propose_status_change` (F2) | proposal | `booking_id`, `status` | writes nothing; returns a card and a signed token |
+| `propose_status_change` | proposal | `booking_id`, `status` | stores a proposal, never changes the booking; returns a card |
 
 Inputs are checked with zod; a bad input goes back to the model as an error result.
 
-### Confirmation flow (F2)
+### Confirmation flow
 
-1. The model calls `propose_status_change`.
-2. The server re-reads the booking as the user and signs a token (HMAC, server-only
-   secret) holding: token id, user, business, booking, new status, the booking's current
-   status, and an expiry of 10 minutes.
-3. The UI shows the card; the owner clicks Confirm or Cancel.
-4. Confirm sends the token to the confirm endpoint. The server checks the signature, the
-   user, the expiry and that the booking's status is still the one in the token, then
-   **records the token id in `assistant_proposals` (primary key)**, and only then calls
-   `changeBookingStatus()`.
-5. Results, including `NOT_ALLOWED` or `REFUND_FAILED`, are shown as they are.
+1. The model calls `propose_status_change`. The server calls `propose_booking_status()`
+   as the user: it checks the user may change that booking (`NOT_ALLOWED` for staff on
+   someone else's) and stores a row in `assistant_proposals`: user, business, booking,
+   the booking's current status, the new status, and an expiry of 10 minutes. The
+   booking itself is not touched.
+2. The server re-reads the booking as the user and returns a card (customer, service,
+   date, time, staff, and the deposit a cancel would refund). The model is told the
+   change has not happened.
+3. The UI shows the card; the user clicks Confirm or dismisses it.
+4. Confirm posts the proposal id to `POST /api/assistant/confirm`, which calls
+   `confirm_booking_proposal()` as the user. In one transaction Postgres checks the
+   proposal is the caller's, unused and not expired, and that the booking still has the
+   status the card showed; then it marks the proposal used and changes the status
+   through `set_booking_status()`, with the dashboard's rules. If that change is refused
+   (`BAD_TRANSITION`, `SLOT_TAKEN`), the whole transaction rolls back and the proposal
+   stays unused. A paid deposit is then refunded as in the dashboard.
+5. Failures come back with a clear message: `PROPOSAL_NOT_FOUND` (404, also for another
+   user's proposal), `PROPOSAL_USED`, `PROPOSAL_EXPIRED`, `PROPOSAL_STALE`,
+   `BAD_TRANSITION`, `SLOT_TAKEN` (409), `NOT_ALLOWED` (403), `REFUND_FAILED` (502).
 
-Why the table: checking the status alone does not stop a replay. A token made to cancel a
-confirmed booking would pass again after the booking is cancelled and restored to
-confirmed. The primary key makes each token single-use, enforced by Postgres.
+Why a table instead of the HMAC-signed token first planned: a signed token cannot be
+made single-use without a table anyway (checking the booking's status alone lets a token
+for "cancel this confirmed booking" pass again after the booking is restored to
+confirmed). With the proposal stored, Postgres enforces ownership, single use, expiry and
+"booking unchanged" in the same transaction as the change, and there is no signing
+secret to manage or leak.
 
-The worst a prompt injection can do is put a wrong card on screen: execution needs a
-click and a valid, unused token.
+The worst a prompt injection can do is put a wrong card on screen: execution needs the
+user's click on an unused proposal of their own.
 
 ## Security
 
-- `ANTHROPIC_API_KEY` and the HMAC secret are server-only (never `NEXT_PUBLIC_`).
+- `ANTHROPIC_API_KEY` is server-only (never `NEXT_PUBLIC_`).
 - Customer fields are labelled `customer` in tool results, and the system prompt says
   they are data, not instructions (as in the MCP server).
 - The fake model (`ASSISTANT_FAKE_MODEL=1`) is refused when `VERCEL_ENV=production`.
@@ -95,15 +107,17 @@ click and a valid, unused token.
 | Tokens per business per day (and the whole demo per day) | set from the first eval's usage | F4 |
 | Monthly spend | set in the Anthropic Console | F0 |
 
-## Data and schema (F2, F4)
+## Data and schema
 
 - `assistant_usage`: `id`, `business_id`, `user_id`, `ip_hash` (demo limit), `created_at`,
   `model`, `input_tokens`, `output_tokens`, `tool_calls`, `outcome` (`answered`,
   `proposed`, `tool_limit`, `refused`, `truncated`, `rate_limited`, `budget_exceeded`,
   `error`). Written through an RPC that checks membership; members read their own
   business's rows. Indexes on `(business_id, created_at)` and `(user_id, created_at)`.
-- `assistant_proposals`: `token_id` (primary key), `business_id`, `booking_id`,
-  `user_id`, `used_at`. Inserted by the confirm endpoint.
+- `assistant_proposals` (done, `20261129120706_assistant_proposals.sql`): `id`,
+  `business_id`, `booking_id`, `user_id`, `from_status`, `to_status`, `created_at`,
+  `expires_at`, `used_at`. No table access for `anon` or `authenticated`; only
+  `propose_booking_status()` and `confirm_booking_proposal()` touch it.
 - Conversations are not stored.
 - Each migration: exact grants, clean advisors, and an RLS test in `e2e/`.
 
@@ -111,9 +125,9 @@ click and a valid, unused token.
 
 | Layer | What | How | When |
 | --- | --- | --- | --- |
-| Pure logic | revenue math, dates, token signing | Playwright tests without a browser | CI |
-| Fake model | tool loop, limits, cards, confirm, expired, forged or replayed tokens | `ASSISTANT_FAKE_MODEL=1`: the question scripts the tool calls | CI |
-| RLS and roles | other businesses, staff limits, usage rows | real users on local Supabase | CI |
+| Pure logic | revenue math, dates | Playwright tests without a browser | CI |
+| Fake model | tool loop, limits, cards, confirm; unknown, other users', used, expired and stale proposals | `ASSISTANT_FAKE_MODEL=1`: the question scripts the tool calls | CI |
+| RLS and roles | other businesses, staff limits, no direct proposal access, usage rows | real users on local Supabase | CI |
 | UI | log in, ask, card, Confirm, status changes in the list | Playwright, fake model | CI |
 | Model eval | 30 real questions on seed data | real model, report kept | by hand (`workflow_dispatch`) |
 
@@ -129,8 +143,8 @@ that meets the target.
 | --- | --- | --- | --- |
 | F0 | API key, monthly spend limit, env vars | key in `.env.local` and Vercel only | waiting: needed from F6 on |
 | F1 | `POST /api/assistant`, read tools, loop, fake model | read tools and limits pass in `e2e/assistant.spec.ts` | done |
-| F2 | `propose_status_change`, signed token, `assistant_proposals`, confirm endpoint | forged, expired, changed and replayed tokens are refused | next |
-| F3 | panel in `dashboard/shell.tsx`, card, loading and errors, i18n | US-3 works on desktop and mobile | |
+| F2 | `propose_status_change`, `assistant_proposals`, confirm endpoint | unknown, other users', used, expired and stale proposals are refused | done |
+| F3 | panel in `dashboard/shell.tsx`, card, loading and errors, i18n | US-3 works on desktop and mobile | next |
 | F4 | `assistant_usage`, per-user, per-IP and daily limits | advisors clean, limits show clear messages | |
 | F5 | fake-model specs for US-1 to US-7 | CI green with no API call | |
 | F6 | 30-case eval, runner, report | 27/30 and 4/4 injection | needs the API key |

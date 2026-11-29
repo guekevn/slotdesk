@@ -1,15 +1,32 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { listBookings, money } from "@/lib/booking-list.mts";
+import { getBooking, listBookings, money, type ListedBooking } from "@/lib/booking-list.mts";
+import { BOOKING_STATUSES } from "@/lib/booking-status";
 import { addDays, startOfLocalDay } from "@/lib/dates.mts";
 import type { MyBusiness } from "@/lib/data";
 import { summarizeRevenue } from "@/lib/stats";
 
-// Tools the assistant model may call. They only read, always as the signed-in user (RLS
-// applies), and always for the business the dashboard has open: the model never picks it.
+// Tools the assistant model may call, always as the signed-in user (RLS applies) and for
+// the business the dashboard has open: the model never picks it. None changes a booking:
+// propose_status_change only stores a proposal that the user must confirm with a click.
 
-export type ToolContext = { supabase: SupabaseClient; business: MyBusiness };
+/** A proposed status change, shown to the user as a card with Confirm and Cancel. */
+export type ProposalCard = {
+  id: string;
+  booking: ListedBooking;
+  from: string;
+  to: (typeof BOOKING_STATUSES)[number];
+  /** Deposit that a cancel would refund, formatted; null if none. */
+  refund: string | null;
+};
+
+export type ToolContext = {
+  supabase: SupabaseClient;
+  business: MyBusiness;
+  /** Filled by propose_status_change during one answer. */
+  proposals: ProposalCard[];
+};
 export type ToolOutput = { content: string; isError: boolean };
 
 const MAX_REVENUE_DAYS = 92;
@@ -29,6 +46,7 @@ const inputs = {
     .strict()
     .refine((v) => v.from <= v.to, { message: "`from` must not be after `to`" })
     .refine((v) => addDays(v.from, MAX_REVENUE_DAYS - 1) >= v.to, { message: `at most ${MAX_REVENUE_DAYS} days` }),
+  propose_status_change: z.object({ booking_id: z.uuid(), status: z.enum(BOOKING_STATUSES) }).strict(),
 };
 export type ToolName = keyof typeof inputs;
 
@@ -64,11 +82,30 @@ const definitions: Record<ToolName, Anthropic.Beta.BetaTool> = {
       additionalProperties: false,
     },
   },
+  propose_status_change: {
+    name: "propose_status_change",
+    description:
+      "Propose a status change for one booking: cancelled, completed, no_show, or back to confirmed. This " +
+      "changes nothing: it shows the user a card with the booking and a Confirm button, and the booking " +
+      "changes only if they press it. Use the booking id from list_bookings, and only once exactly one " +
+      "booking matches what the user asked for. Completed and no_show are possible only after the start " +
+      "time. Cancelling refunds a paid deposit.",
+    input_schema: {
+      type: "object",
+      properties: {
+        booking_id: { type: "string", description: "The booking id from list_bookings." },
+        status: { type: "string", enum: [...BOOKING_STATUSES] },
+      },
+      required: ["booking_id", "status"],
+      additionalProperties: false,
+    },
+  },
 };
 
 /** Revenue is owner-only, like the dashboard's stats. */
 export function toolsFor(role: MyBusiness["role"]): Anthropic.Beta.BetaTool[] {
-  return role === "owner" ? [definitions.list_bookings, definitions.revenue_summary] : [definitions.list_bookings];
+  const { list_bookings, revenue_summary, propose_status_change } = definitions;
+  return role === "owner" ? [list_bookings, revenue_summary, propose_status_change] : [list_bookings, propose_status_change];
 }
 
 const isToolName = (name: string): name is ToolName => Object.hasOwn(inputs, name);
@@ -87,6 +124,8 @@ export async function runTool(ctx: ToolContext, name: string, input: unknown): P
     if (name === "list_bookings") {
       const { date, days } = parsed.data as z.infer<typeof inputs.list_bookings>;
       result = await listBookings(ctx.supabase, ctx.business, date, days);
+    } else if (name === "propose_status_change") {
+      result = await propose(ctx, parsed.data as z.infer<typeof inputs.propose_status_change>);
     } else {
       result = await revenue(ctx, parsed.data as z.infer<typeof inputs.revenue_summary>);
     }
@@ -123,5 +162,32 @@ async function revenue({ supabase, business }: ToolContext, { from, to }: { from
       completed: d.completed,
       bookings: d.total,
     })),
+  };
+}
+
+const PROPOSE_ERRORS: Record<string, string> = {
+  P0002: "No booking with that id in this business.",
+  NOT_ALLOWED: "Not allowed: staff can only change their own bookings.",
+  SAME_STATUS: "The booking already has that status.",
+};
+
+async function propose(ctx: ToolContext, { booking_id, status }: { booking_id: string; status: ProposalCard["to"] }) {
+  const { data: id, error } = await ctx.supabase.rpc("propose_booking_status", { p_booking_id: booking_id, p_status: status });
+  if (error) throw new Error(PROPOSE_ERRORS[error.hint ?? ""] ?? PROPOSE_ERRORS[error.code ?? ""] ?? `Could not propose: ${error.message}`);
+  const found = await getBooking(ctx.supabase, ctx.business, booking_id);
+  if (!found) throw new Error(PROPOSE_ERRORS.P0002);
+  const card: ProposalCard = {
+    id: id as string,
+    booking: found.booking,
+    from: found.booking.status,
+    to: status,
+    refund: status === "cancelled" ? found.refundOnCancel : null,
+  };
+  ctx.proposals.push(card);
+  return {
+    shown_to_user: { booking: card.booking, new_status: status, deposit_refunded_on_confirm: card.refund },
+    note:
+      "A confirmation card is now on the user's screen. Nothing has changed yet: the booking changes only " +
+      "if they press Confirm. Tell them to check the card; never say the change is done.",
   };
 }

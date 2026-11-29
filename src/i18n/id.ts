@@ -318,5 +318,12 @@ export const id: Dictionary = {
     toolLimit: "Pertanyaan itu butuh terlalu banyak pencarian. Coba tanyakan yang lebih spesifik, misalnya satu hari atau satu minggu.",
     refused: "Asisten tidak bisa membantu permintaan itu.",
     truncated: "Jawabannya terlalu panjang. Coba tanyakan yang lebih spesifik.",
+    done: "Selesai.",
+    doneRefunded: "Selesai. DP sudah dikembalikan.",
+    proposalUsed: "Perubahan ini sudah dikonfirmasi.",
+    proposalExpired: "Usulan ini sudah kedaluwarsa. Minta lagi usulan yang baru.",
+    proposalStale: "Booking sudah berubah sejak usulan ini dibuat. Minta lagi usulan yang baru.",
+    proposalNotFound: "Usulan ini tidak ditemukan.",
+    refundFailed: "Booking sudah dibatalkan, tetapi pengembalian DP gagal. Kembalikan lewat dashboard Stripe.",
   },
 };

@@ -156,3 +156,107 @@ test.describe("assistant API", () => {
     expect(endless.body.reply).toContain("too many lookups");
   });
 });
+
+/** A future booking made the way the public page makes them. */
+async function book(shop: Shop, staffId: string, time: string, customer: string) {
+  const { data: token, error } = await server().rpc("create_booking", {
+    p_slug: shop.slug,
+    p_service_id: shop.serviceId,
+    p_staff_id: staffId,
+    p_starts_at: `${localDate(2)}T${time}:00+07:00`,
+    p_name: customer,
+    p_email: `asst-${Math.random().toString(36).slice(2, 8)}@example.com`,
+  });
+  if (error) throw error;
+  const { data } = await server().from("bookings").select("id").eq("manage_token", token).single();
+  return data!.id as string;
+}
+
+const statusOf = async (bookingId: string) =>
+  (await server().from("bookings").select("status").eq("id", bookingId).single()).data?.status;
+
+test.describe("assistant proposals", () => {
+  test.skip(!hasSupabase || !hasServerKey, "needs Supabase and SUPABASE_SECRET_KEY");
+
+  test("a change happens only on Confirm, once, while the proposal is fresh and the booking unchanged", async ({ browser }) => {
+    const shop = await setUpShop("asst-prop");
+    const [a, b, c, d] = await Promise.all([
+      book(shop, shop.staff.userId, "10:00", "Alex"),
+      book(shop, shop.staff.userId, "11:00", "Bea"),
+      book(shop, shop.staff.userId, "12:00", "Cy"),
+      book(shop, shop.staff.userId, "13:00", "Dee"),
+    ]);
+    const owner = await logIn(browser, shop.owner.email);
+    const propose = async (bookingId: string, status: string) => {
+      const res = await ask(owner, shop.businessId, { fake_tool_calls: [call("propose_status_change", { booking_id: bookingId, status })] });
+      expect(res.results[0].error).toBe(false);
+      return res;
+    };
+    const confirm = async (proposalId: unknown) => {
+      const res = await owner.request.post("/api/assistant/confirm", { data: { proposalId } });
+      return { status: res.status(), body: await res.json() };
+    };
+
+    // Proposing changes nothing; the card shows the booking.
+    const proposed = await propose(a, "cancelled");
+    expect(proposed.body.outcome).toBe("proposed");
+    const card = proposed.body.proposals[0];
+    expect(card).toMatchObject({ from: "confirmed", to: "cancelled", refund: null, booking: { id: a, time: "10:00-10:30", customer: { name: "Alex" } } });
+    expect(proposed.json().note).toContain("Nothing has changed yet");
+    expect(await statusOf(a)).toBe("confirmed");
+
+    // Unknown or malformed proposals, and other people's, are refused.
+    expect((await confirm(crypto.randomUUID())).body.error).toBe("PROPOSAL_NOT_FOUND");
+    expect((await confirm("not-a-uuid")).status).toBe(400);
+    const staff = await logIn(browser, shop.staff.email);
+    const stolen = await staff.request.post("/api/assistant/confirm", { data: { proposalId: card.id } });
+    expect(stolen.status()).toBe(404);
+    expect(await statusOf(a)).toBe("confirmed");
+
+    // Confirm works once.
+    const done = await confirm(card.id);
+    expect(done).toMatchObject({ status: 200, body: { ok: true, bookingId: a, status: "cancelled", refunded: false } });
+    expect(await statusOf(a)).toBe("cancelled");
+    expect((await confirm(card.id)).body.error).toBe("PROPOSAL_USED");
+
+    // The booking changed after the proposal (cancelled in the dashboard): refused.
+    const stale = (await propose(b, "cancelled")).body.proposals[0];
+    expect((await shop.owner.client.rpc("set_booking_status", { p_booking_id: b, p_status: "cancelled" })).error).toBeNull();
+    expect((await confirm(stale.id)).body.error).toBe("PROPOSAL_STALE");
+
+    // Older than ten minutes: refused.
+    const old = (await propose(c, "cancelled")).body.proposals[0];
+    await server().from("assistant_proposals").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", old.id);
+    expect((await confirm(old.id)).body.error).toBe("PROPOSAL_EXPIRED");
+    expect(await statusOf(c)).toBe("confirmed");
+
+    // A change the rules refuse leaves the proposal unused (one transaction).
+    const early = (await propose(d, "completed")).body.proposals[0];
+    expect(await confirm(early.id)).toMatchObject({ status: 409, body: { error: "BAD_TRANSITION" } });
+    const { data: row } = await server().from("assistant_proposals").select("used_at").eq("id", early.id).single();
+    expect(row!.used_at).toBeNull();
+    expect(await statusOf(d)).toBe("confirmed");
+  });
+
+  test("staff cannot propose changes to others' bookings; nobody reads or writes proposals directly", async ({ browser }) => {
+    const shop = await setUpShop("asst-prop-staff");
+    const ownersBooking = await book(shop, shop.owner.userId, "10:00", "Olivia's customer");
+    const staff = await logIn(browser, shop.staff.email);
+    const res = await ask(staff, shop.businessId, {
+      fake_tool_calls: [call("propose_status_change", { booking_id: ownersBooking, status: "cancelled" })],
+    });
+    expect(res.results[0]).toEqual({ error: true, content: "Not allowed: staff can only change their own bookings." });
+    expect(res.body.proposals).toEqual([]);
+
+    const owner = shop.owner.client;
+    expect((await owner.from("assistant_proposals").select("id")).error?.code).toBe("42501");
+    const insert = await owner.from("assistant_proposals").insert({
+      business_id: shop.businessId,
+      booking_id: ownersBooking,
+      user_id: shop.owner.userId,
+      from_status: "confirmed",
+      to_status: "cancelled",
+    });
+    expect(insert.error?.code).toBe("42501");
+  });
+});

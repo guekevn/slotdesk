@@ -318,6 +318,13 @@ export const en = {
     toolLimit: "That needed too many lookups. Please ask a narrower question, for example one day or one week.",
     refused: "The assistant cannot help with that request.",
     truncated: "The answer was too long. Please ask a narrower question.",
+    done: "Done.",
+    doneRefunded: "Done. The deposit was refunded.",
+    proposalUsed: "This change was already confirmed.",
+    proposalExpired: "This proposal expired. Ask again for a fresh one.",
+    proposalStale: "The booking changed since this proposal. Ask again for a fresh one.",
+    proposalNotFound: "This proposal was not found.",
+    refundFailed: "The booking was cancelled, but the deposit refund failed. Refund it from the Stripe dashboard.",
   },
 };
 
