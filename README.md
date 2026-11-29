@@ -6,17 +6,41 @@ Portfolio project: built and tested end to end.
 **Problem:** owners take bookings over WhatsApp and spreadsheets, so slots get
 double-booked and payments go unrecorded.
 
-**Planned features**
-- Multi-business accounts with roles (owner, staff, customer); each business only sees its own data
-- Services, staff working hours, and a public booking page
-- Double bookings rejected by the database, even when two customers book at the same moment
-- Dashboard: today's bookings, status changes, revenue
-- Deposits with Stripe (test mode)
+## Live demo
+**https://slotdesk-beta.vercel.app**
 
-**Quality**
-- Row Level Security tests (business A cannot read business B)
-- Playwright end-to-end tests for the main flows
-- CI on every push: lint, type check, build, E2E
+| Try | How |
+| --- | --- |
+| Book as a customer (no account) | [/book/sharp-cuts](https://slotdesk-beta.vercel.app/book/sharp-cuts), pay the deposit with Stripe test card `4242 4242 4242 4242`, any future expiry and any CVC |
+| Run the business | [Log in](https://slotdesk-beta.vercel.app/login) as owner `demo-owner@example.com` / `slotdesk-demo-2026` |
+| See the staff view | Same password, `demo-rafi@example.com` |
+| Switch language | EN / ID buttons on every page |
+
+The demo is a shared sandbox: data is rebuilt every day, Stripe runs in test mode only
+(no real money can move) and the demo logins cannot change their password.
+
+## Highlights
+- **Multi-business accounts with roles** (owner, staff). Row Level Security on every table:
+  business A cannot read business B, proven by tests that attack the database API directly.
+- **No double bookings, enforced by Postgres.** In a test, 10 parallel requests for one slot
+  produce exactly 1 booking; two browsers racing for the same time get a clear "just booked" message.
+- **Stripe deposits** with slot holds, server-side payment confirmation and automatic refunds.
+- **Dashboard**: today's bookings, status changes, revenue chart (plain SVG, keyboard accessible).
+- **English and Bahasa Indonesia**, including dates, money and server error messages.
+- **Tested end to end**: 16 Playwright specs. CI runs on every push: lint, type check, build,
+  all migrations on a fresh database, Supabase security advisors, full E2E suite.
+
+## Environments
+| Environment | Where | Database | Payments |
+| --- | --- | --- | --- |
+| Development | `npm run dev` on a laptop | Supabase project `dev` | Stripe test |
+| CI | GitHub Actions | Throwaway Supabase in Docker, rebuilt from migrations on every run | Stripe test |
+| Demo | Vercel (`NEXT_PUBLIC_DEMO_MODE=1`), daily reset by Vercel Cron | Separate Supabase project `demo` | Stripe test |
+
+There is no real-money production environment yet, on purpose: the app refuses live Stripe
+keys. Going live would add a third Supabase project, a separate Vercel project without demo
+mode or the reset cron, a custom domain with SMTP, and live payments.
+Deployment steps: [docs/deploy.md](docs/deploy.md).
 
 ## Stack
 Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, Auth, RLS) · Playwright · GitHub Actions
