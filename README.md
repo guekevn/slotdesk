@@ -52,6 +52,8 @@ ask Claude in plain words and Claude works on the real data:
 | `list_bookings` | Bookings for a day or up to 31 days: time, customer, service, staff, status, price, deposit |
 | `change_booking_status` | Cancel (refunds a paid deposit), mark completed or no-show, or restore |
 
+![Claude, asked to cancel a booking that does not match, cancels nothing and asks first](docs/screenshots/mcp-asks-before-cancel.png)
+
 **How it stays safe:** the server holds no secret key. It signs in as you, so the database's Row
 Level Security decides what it can see, and status changes go through the same server code as the
 dashboard, refund included. Customer-typed text (names, emails) is returned as data, and Claude is
