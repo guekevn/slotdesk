@@ -20,5 +20,8 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // The assistant answers with a scripted fake model in tests: no API key, no cost.
+    // (A dev server you started yourself and that Playwright reuses does not get this.)
+    env: { ...(process.env as Record<string, string>), ASSISTANT_FAKE_MODEL: "1" },
   },
 });

@@ -1,0 +1,62 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { dictionaryFor } from "@/i18n";
+import { getLocale } from "@/i18n/server";
+import { getModel } from "@/lib/assistant/model";
+import { runAssistant } from "@/lib/assistant/run";
+import { getMyBusinesses } from "@/lib/data";
+import { createClient } from "@/lib/supabase/server";
+
+// The dashboard assistant. Runs as the signed-in user (cookie session, RLS applies) for a
+// business they belong to; the model only reads, through src/lib/assistant/tools.ts.
+//   POST /api/assistant
+//   { "businessId": "<uuid>", "messages": [{ "role": "user" | "assistant", "content": "..." }] }
+// Answers { reply, outcome, toolCalls } or { error, message }.
+
+const HISTORY = 10; // only the last messages are sent to the model
+
+const Body = z.object({
+  businessId: z.uuid(),
+  messages: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().trim().min(1).max(2000) }))
+    .min(1)
+    .max(50),
+});
+
+export async function POST(request: NextRequest) {
+  const t = dictionaryFor(await getLocale()).assistant;
+  const fail = (status: number, error: string, message: string) => NextResponse.json({ error, message }, { status });
+
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return fail(401, "unauthorized", t.failed);
+
+  const parsed = Body.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return fail(400, "bad_request", t.failed);
+  const history = parsed.data.messages.slice(-HISTORY);
+  while (history[0]?.role === "assistant") history.shift();
+  if (history.at(-1)?.role !== "user") return fail(400, "bad_request", t.failed);
+
+  const business = (await getMyBusinesses()).find((b) => b.id === parsed.data.businessId);
+  if (!business) return fail(404, "not_found", t.failed);
+
+  const model = getModel();
+  if (!model) return fail(503, "not_configured", t.notConfigured);
+
+  try {
+    const answer = await runAssistant(model, { supabase, business }, history);
+    const messages = { tool_limit: t.toolLimit, refused: t.refused, truncated: t.truncated } as const;
+    return NextResponse.json({
+      reply: answer.outcome === "answered" ? answer.reply : messages[answer.outcome],
+      outcome: answer.outcome,
+      toolCalls: answer.toolCalls,
+    });
+  } catch (error) {
+    if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.OverloadedError) {
+      return fail(503, "busy", t.busy);
+    }
+    console.error("assistant failed", error instanceof Anthropic.APIError ? `${error.status} ${error.message}` : error);
+    return fail(502, "failed", t.failed);
+  }
+}

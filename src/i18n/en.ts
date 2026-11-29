@@ -311,6 +311,14 @@ export const en = {
     cancel: "Cancel booking",
     another: "Book another appointment",
   },
+  assistant: {
+    notConfigured: "The assistant is not set up on this site.",
+    busy: "The assistant is busy right now. Please try again in a minute.",
+    failed: "The assistant could not answer. Please try again.",
+    toolLimit: "That needed too many lookups. Please ask a narrower question, for example one day or one week.",
+    refused: "The assistant cannot help with that request.",
+    truncated: "The answer was too long. Please ask a narrower question.",
+  },
 };
 
 export type Dictionary = typeof en;

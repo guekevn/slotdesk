@@ -58,3 +58,40 @@ export function computeStats(rows: StatRow[], timeZone: string, now = Date.now()
     daily,
   };
 }
+
+export type RevenueSummary = {
+  from: string;
+  to: string;
+  /** Sum of completed bookings only, like the dashboard's revenue tile. */
+  completedRevenueCents: number;
+  /** Bookings per status, by local start day in the range. */
+  counts: Record<string, number>;
+  /** One entry per local day from `from` to `to`. */
+  daily: { date: string; completedCents: number; completed: number; total: number }[];
+};
+
+/** Pure: revenue and booking counts for local days `from`..`to` (inclusive, YYYY-MM-DD). */
+export function summarizeRevenue(rows: StatRow[], timeZone: string, from: string, to: string): RevenueSummary {
+  const daily: RevenueSummary["daily"] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) daily.push({ date: d, completedCents: 0, completed: 0, total: 0 });
+  const byDate = new Map(daily.map((d) => [d.date, d]));
+  const counts: Record<string, number> = {};
+
+  for (const r of rows) {
+    const bucket = byDate.get(localDate(timeZone, 0, new Date(r.starts_at).getTime()));
+    if (!bucket) continue;
+    counts[r.status] = (counts[r.status] ?? 0) + 1;
+    bucket.total++;
+    if (r.status === "completed") {
+      bucket.completed++;
+      bucket.completedCents += r.price_cents;
+    }
+  }
+  return {
+    from,
+    to,
+    completedRevenueCents: daily.reduce((sum, d) => sum + d.completedCents, 0),
+    counts,
+    daily,
+  };
+}

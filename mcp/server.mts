@@ -11,7 +11,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { addDays, localDate, startOfLocalDay } from "../src/lib/dates.mts";
+import { listBookings } from "../src/lib/booking-list.mts";
+import { localDate } from "../src/lib/dates.mts";
 
 const SITE = (process.env.SLOTDESK_URL || "https://slotdesk-beta.vercel.app").replace(/\/$/, "");
 const STATUSES = ["cancelled", "confirmed", "completed", "no_show"] as const;
@@ -80,14 +81,6 @@ async function pickBusiness(s: Session, id?: string) {
   return found;
 }
 
-const day = (iso: string, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(iso));
-const weekday = (iso: string, timeZone: string) =>
-  new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }).format(new Date(iso));
-const clock = (iso: string, timeZone: string) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
-const money = (cents: number, currency: string) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
-
 const server = new McpServer(
   { name: "slotdesk", version: "1.0.0" },
   {
@@ -141,47 +134,11 @@ server.registerTool(
   ({ business_id, date, days }) =>
     run(async (s) => {
       const biz = await pickBusiness(s, business_id);
-      const tz = biz.timezone;
-      const from = date ?? localDate(tz);
-      const { data: rows, error } = await s.supabase
-        .from("bookings")
-        .select(
-          "id, starts_at, ends_at, status, price_cents, deposit_cents, paid_at, refunded_at, customer_name, customer_email, customer_phone, staff_id, services ( name )",
-        )
-        .eq("business_id", biz.id)
-        .gte("starts_at", startOfLocalDay(from, tz).toISOString())
-        .lt("starts_at", startOfLocalDay(addDays(from, days), tz).toISOString())
-        .order("starts_at")
-        .limit(500);
-      if (error) throw new ToolError(`Could not read bookings: ${error.message}`);
-
-      const staffIds = [...new Set((rows ?? []).map((r) => r.staff_id as string))];
-      const { data: people } = staffIds.length
-        ? await s.supabase.from("profiles").select("id, full_name, email").in("id", staffIds)
-        : { data: [] };
-      const name = new Map((people ?? []).map((p) => [p.id as string, (p.full_name || p.email) as string]));
-
-      return {
-        business: biz.name,
-        timezone: tz,
-        from,
-        to: addDays(from, days - 1),
-        count: rows?.length ?? 0,
-        bookings: (rows ?? []).map((r) => ({
-          id: r.id,
-          date: day(r.starts_at, tz),
-          weekday: weekday(r.starts_at, tz),
-          time: `${clock(r.starts_at, tz)}-${clock(r.ends_at, tz)}`,
-          status: r.status,
-          service: (r.services as unknown as { name: string } | null)?.name ?? null,
-          staff: name.get(r.staff_id) ?? null,
-          price: money(r.price_cents, biz.currency),
-          deposit: r.deposit_cents
-            ? `${money(r.deposit_cents, biz.currency)} ${r.refunded_at ? "refunded" : r.paid_at ? "paid" : "unpaid"}`
-            : null,
-          customer: { name: r.customer_name, email: r.customer_email, phone: r.customer_phone },
-        })),
-      };
+      try {
+        return await listBookings(s.supabase, biz, date ?? localDate(biz.timezone), days);
+      } catch (e) {
+        throw new ToolError((e as Error).message);
+      }
     }),
 );
 

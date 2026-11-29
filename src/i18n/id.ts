@@ -311,4 +311,12 @@ export const id: Dictionary = {
     cancel: "Batalkan booking",
     another: "Booking janji temu lain",
   },
+  assistant: {
+    notConfigured: "Asisten belum disiapkan di situs ini.",
+    busy: "Asisten sedang sibuk. Coba lagi sebentar lagi.",
+    failed: "Asisten tidak bisa menjawab. Silakan coba lagi.",
+    toolLimit: "Pertanyaan itu butuh terlalu banyak pencarian. Coba tanyakan yang lebih spesifik, misalnya satu hari atau satu minggu.",
+    refused: "Asisten tidak bisa membantu permintaan itu.",
+    truncated: "Jawabannya terlalu panjang. Coba tanyakan yang lebih spesifik.",
+  },
 };
