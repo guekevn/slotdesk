@@ -24,10 +24,10 @@ export type ProposalCard = {
 export type ToolContext = {
   supabase: SupabaseClient;
   business: MyBusiness;
-  /** Filled by propose_status_change during one answer. */
+  /** Cards of one answer, in the order the model asked for them (src/lib/assistant/run.ts). */
   proposals: ProposalCard[];
 };
-export type ToolOutput = { content: string; isError: boolean };
+export type ToolOutput = { content: string; isError: boolean; proposal?: ProposalCard };
 
 const MAX_REVENUE_DAYS = 92;
 const MAX_REVENUE_ROWS = 1000; // Supabase returns at most 1000 rows per request
@@ -120,12 +120,14 @@ export async function runTool(ctx: ToolContext, name: string, input: unknown): P
     return { content: `Invalid input: ${parsed.error.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; ")}`, isError: true };
   }
   try {
+    if (name === "propose_status_change") {
+      const { card, result } = await propose(ctx, parsed.data as z.infer<typeof inputs.propose_status_change>);
+      return { content: JSON.stringify(result), isError: false, proposal: card };
+    }
     let result: unknown;
     if (name === "list_bookings") {
       const { date, days } = parsed.data as z.infer<typeof inputs.list_bookings>;
       result = await listBookings(ctx.supabase, ctx.business, date, days);
-    } else if (name === "propose_status_change") {
-      result = await propose(ctx, parsed.data as z.infer<typeof inputs.propose_status_change>);
     } else {
       result = await revenue(ctx, parsed.data as z.infer<typeof inputs.revenue_summary>);
     }
@@ -183,11 +185,13 @@ async function propose(ctx: ToolContext, { booking_id, status }: { booking_id: s
     to: status,
     refund: status === "cancelled" ? found.refundOnCancel : null,
   };
-  ctx.proposals.push(card);
   return {
-    shown_to_user: { booking: card.booking, new_status: status, deposit_refunded_on_confirm: card.refund },
-    note:
-      "A confirmation card is now on the user's screen. Nothing has changed yet: the booking changes only " +
-      "if they press Confirm. Tell them to check the card; never say the change is done.",
+    card,
+    result: {
+      shown_to_user: { booking: card.booking, new_status: status, deposit_refunded_on_confirm: card.refund },
+      note:
+        "A confirmation card is now on the user's screen. Nothing has changed yet: the booking changes only " +
+        "if they press Confirm. Tell them to check the card; never say the change is done.",
+    },
   };
 }
