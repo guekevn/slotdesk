@@ -79,13 +79,27 @@ For Claude Desktop, add this to `claude_desktop_config.json` (Settings > Develop
 ```
 `SLOTDESK_URL` points it at another SlotDesk deployment (default: the live demo).
 
+## AI assistant in the dashboard (beta)
+A chat panel inside the dashboard answers the same questions without installing anything:
+who is booked, what a period earned, and "cancel this booking". It reads as the signed-in
+person (Row Level Security applies), revenue comes from the same server code as the dashboard,
+and it can only **propose** a change: the owner sees a card with the booking and the deposit
+that would be refunded, and nothing changes until they click Confirm. Each proposal is
+single-use, belongs to one user, expires after 10 minutes, and is refused if the booking
+changed in the meantime. Usage limits per user, per business and, on the demo, per visitor are
+enforced in Postgres before the model is called.
+
+It is built and covered by 28 tests against a scripted stand-in model. A 30-question eval for
+the real model (prompt injection included) is ready to run; until it has run, the panel stays
+hidden on the demo. Case study: [docs/case-study-ai-assistant.md](docs/case-study-ai-assistant.md).
+
 ## Key decisions
 | Decision | Why | Proof |
 | --- | --- | --- |
 | Business rules live in Postgres, not only in the app | A rule in the database holds for every client, including someone calling the API directly | 10 parallel requests for one slot create exactly 1 booking (`e2e/booking-db.spec.ts`) |
 | Each business is isolated with Row Level Security | Business A must never read business B's customers | Tests log in as a second account and attack the database API (`e2e/rls.spec.ts`) |
 | Payments are confirmed only on the server, after asking Stripe | A browser can fake a "paid" redirect; Stripe cannot | Real Stripe Checkout runs in the tests, in USD and in the customer's own currency (`e2e/deposits-stripe.spec.ts`) |
-| The AI assistant (MCP server) holds no secret key | It acts as the signed-in person, so even a confused or manipulated model cannot reach another shop's data | `e2e/mcp.spec.ts` tries it: the server will not list another shop's bookings, and the database refuses to change them |
+| The MCP server for Claude holds no secret key | It acts as the signed-in person, so even a confused or manipulated model cannot reach another shop's data | `e2e/mcp.spec.ts` tries it: the server will not list another shop's bookings, and the database refuses to change them |
 | Bookings are created by the server after a bot check | A public booking form is a spam target | Browsers have no permission to call `create_booking()` at all |
 | The currency is fixed when the business is created | Paid deposits are stored in that currency; switching USD to IDR would turn $50 into Rp 50 | The database refuses the change (`e2e/settings.spec.ts`) |
 | Table permissions are granted exactly, column by column | Hosted and local Supabase grant different defaults; nothing should depend on defaults | Migration `exact_table_privileges` and the Supabase security advisors in CI |
@@ -99,12 +113,16 @@ For Claude Desktop, add this to `claude_desktop_config.json` (Settings > Develop
 | Saved settings appeared not to save: the screen jumped back to the old value | Manual test of the live demo | All forms keep their values after saving; regression test |
 | A second booking attempt after a failed one was always refused as "not a robot" | Code review while fixing the above | The bot check gets a fresh token after every failed attempt |
 | The sign-up confirmation email linked to `localhost` | Manual test of the live demo | Links point to the site that sent them; the deploy guide lists the auth URL settings |
+| A user whose session had been revoked on the server bounced forever between the login page and the dashboard | Manual test on the local server | The login page also asks the Auth server and clears a dead session; `e2e/session-revoked.spec.ts` |
+| The assistant's confirmation cards could appear in a different order from the model's reply | Writing one test per user story | Cards keep the model's order; `e2e/assistant-stories.spec.ts` |
 
 ## How it is built and checked
 - **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, Auth, RLS) ·
-  Stripe Checkout · Cloudflare Turnstile · MCP (Model Context Protocol) · Playwright · GitHub Actions · Vercel.
-- **47 end-to-end tests in 17 Playwright specs,** against a real database: browser flows, database
-  security, payments with real Stripe Checkout in test mode, and the MCP server driven like Claude drives it.
+  Stripe Checkout · Cloudflare Turnstile · Claude API (Anthropic SDK, tool use) · MCP (Model Context Protocol) ·
+  Playwright · GitHub Actions · Vercel.
+- **73 end-to-end tests in 23 Playwright specs,** against a real database: browser flows, database
+  security, payments with real Stripe Checkout in test mode, the MCP server driven like Claude drives it,
+  and the dashboard assistant against a scripted model.
 - **CI on every push:** lint, type check, build, all migrations on a fresh database, Supabase
   security advisors (any warning fails the build), then the full E2E suite.
 - **Three environments:** development, CI (a throwaway database per run) and the public demo, each
@@ -127,4 +145,5 @@ For Claude Desktop, add this to `claude_desktop_config.json` (Settings > Develop
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no output |
 | `npm run build` | Production build |
+| `npm run eval:assistant` | The assistant's 30-question eval against the real model (needs `ANTHROPIC_API_KEY`; costs money). `ASSISTANT_EVAL_MODE=oracle`, `null` or `error` runs the free self-checks. |
 | `npm run test:e2e` | Playwright tests (starts the app itself). Tests that need Supabase skip without real credentials. Set `E2E_PORT` if port 3000 is busy. Each full run signs up about 30 test users. Supabase limits sign-ups and sign-ins per IP, so raise "Rate limits" in Supabase Auth for a dev project, or run spec files separately. |
