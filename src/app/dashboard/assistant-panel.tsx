@@ -33,6 +33,15 @@ const MAX_CHARS = 2000; // the API's limit per message (it refuses longer ones t
 const SHOW_COUNT_FROM = 1800;
 const SENT_MESSAGES = 20; // the API keeps the last 10; send a few more for context
 
+// API errors that a retry right away would not fix.
+const FINAL_ERRORS: Record<string, AssistantKey> = {
+  not_configured: "notConfigured",
+  limit_user: "limitUser",
+  limit_ip: "limitIp",
+  limit_business: "limitBusiness",
+  limit_all: "limitAll",
+};
+
 const OUTCOME_NOTICE: Record<string, AssistantKey> = { tool_limit: "toolLimit", refused: "refused", truncated: "truncated" };
 
 const CONFIRM_RESULT: Record<string, { state: CardState; notice: Notice }> = {
@@ -147,10 +156,10 @@ function Chat({ businessId, isOwner, intlLocale, t }: Props) {
         error?: string;
       };
       if (!res.ok) {
-        reply =
-          body.error === "not_configured"
-            ? { id: newId(), role: "notice", notice: "notConfigured", retry: false }
-            : { id: newId(), role: "notice", notice: body.error === "busy" ? "busy" : "failed", retry: true };
+        const final = FINAL_ERRORS[body.error ?? ""];
+        reply = final
+          ? { id: newId(), role: "notice", notice: final, retry: false }
+          : { id: newId(), role: "notice", notice: body.error === "busy" ? "busy" : "failed", retry: true };
       } else if (body.outcome && OUTCOME_NOTICE[body.outcome]) {
         reply = { id: newId(), role: "notice", notice: OUTCOME_NOTICE[body.outcome], retry: false };
       } else {

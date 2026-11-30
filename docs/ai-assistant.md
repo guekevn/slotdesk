@@ -4,7 +4,7 @@ A chat panel in the dashboard. An owner asks "who is booked on Tuesday?" or "wha
 earn last week?" and gets an answer from SlotDesk's own data. The assistant can also
 *propose* a booking status change; nothing changes until the owner clicks Confirm.
 
-Status: F1 to F3 done (API, tools, proposals and confirm, fake model, the dashboard panel, tests). F4 (usage limits) is next.
+Status: F1 to F4 done (API, tools, proposals and confirm, fake model, the dashboard panel, usage limits, tests). F5 (more fake-model specs) is next.
 
 ## Scope of version 1
 
@@ -102,18 +102,23 @@ user's click on an unused proposal of their own.
 | Tool calls per question | 5 | `MAX_TOOL_CALLS`, done |
 | `max_tokens` per model call | 4096 (thinking counts toward it), effort `low` | `src/lib/assistant/model.ts`, done |
 | History sent | last 10 messages, each at most 2000 characters | route, done |
-| Messages per user per hour | 30 | F4 |
-| Demo: messages per IP per hour | 10 (the demo login is shared, so a per-user limit would be shared by every visitor) | F4 |
-| Tokens per business per day (and the whole demo per day) | set from the first eval's usage | F4 |
+| Messages per user per hour | 30 | `src/lib/assistant/limits.ts`, done |
+| Demo: messages per IP per hour | 10 (the demo login is shared, so a per-user limit would be shared by every visitor) | done |
+| Tokens per business per day (and the whole demo per day) | 400,000 and 1,500,000 for now (rolling 24 hours); to be set from the first eval's usage | done |
 | Monthly spend | set in the Anthropic Console | F0 |
 
 ## Data and schema
 
-- `assistant_usage`: `id`, `business_id`, `user_id`, `ip_hash` (demo limit), `created_at`,
-  `model`, `input_tokens`, `output_tokens`, `tool_calls`, `outcome` (`answered`,
-  `proposed`, `tool_limit`, `refused`, `truncated`, `rate_limited`, `budget_exceeded`,
-  `error`). Written through an RPC that checks membership; members read their own
-  business's rows. Indexes on `(business_id, created_at)` and `(user_id, created_at)`.
+- `assistant_usage` (done, `20261129220417_assistant_usage.sql`): `id`, `business_id`,
+  `user_id`, `ip_hash` (demo limit; a keyed hash, cleared after a day), `created_at`,
+  `finished_at`, `model`, `input_tokens`, `output_tokens`, `tool_calls`, `outcome`
+  (`answered`, `proposed`, `tool_limit`, `refused`, `truncated`, `error`). The server
+  reserves a row with `reserve_assistant_usage()` before calling the model (it checks the
+  limits under one lock and raises `LIMIT_USER`, `LIMIT_IP`, `LIMIT_BUSINESS` or
+  `LIMIT_ALL`) and fills in the tokens afterwards. Only the service role can touch the
+  table or the function: a user who could write usage rows could also reset their own
+  token counts (this replaces the first plan of a member-called RPC). A refused question
+  gets no row. Nobody reads the table from the app yet.
 - `assistant_proposals` (done, `20261129120706_assistant_proposals.sql`): `id`,
   `business_id`, `booking_id`, `user_id`, `from_status`, `to_status`, `created_at`,
   `expires_at`, `used_at`. No table access for `anon` or `authenticated`; only
@@ -145,7 +150,7 @@ that meets the target.
 | F1 | `POST /api/assistant`, read tools, loop, fake model | read tools and limits pass in `e2e/assistant.spec.ts` | done |
 | F2 | `propose_status_change`, `assistant_proposals`, confirm endpoint | unknown, other users', used, expired and stale proposals are refused | done |
 | F3 | panel in `dashboard/shell.tsx`, card, loading and errors, i18n | US-3 works on desktop and mobile (`e2e/assistant-panel.spec.ts`) | done |
-| F4 | `assistant_usage`, per-user, per-IP and daily limits | advisors clean, limits show clear messages | next |
-| F5 | fake-model specs for US-1 to US-7 | CI green with no API call | |
+| F4 | `assistant_usage`, per-user, per-IP and daily limits | advisors clean, limits show clear messages (`e2e/assistant-usage.spec.ts`) | done |
+| F5 | fake-model specs for US-1 to US-7 | CI green with no API call | next |
 | F6 | 30-case eval, runner, report | 27/30 and 4/4 injection | needs the API key |
 | F7 | demo release, video, case study, README | portfolio item ready | |

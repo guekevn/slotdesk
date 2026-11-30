@@ -21,7 +21,8 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     // The assistant answers with a scripted fake model in tests: no API key, no cost.
-    // (A dev server you started yourself and that Playwright reuses does not get this.)
-    env: { ...(process.env as Record<string, string>), ASSISTANT_FAKE_MODEL: "1" },
+    // Every test request comes from one IP, so the demo's per-IP limit is raised.
+    // (A dev server you started yourself and that Playwright reuses does not get these.)
+    env: { ...(process.env as Record<string, string>), ASSISTANT_FAKE_MODEL: "1", ASSISTANT_LIMIT_IP_PER_HOUR: "100000" },
   },
 });

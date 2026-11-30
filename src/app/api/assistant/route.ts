@@ -3,8 +3,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { dictionaryFor } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { clientIp, recordUsage, reserveUsage, type LimitHit } from "@/lib/assistant/limits";
 import { getModel } from "@/lib/assistant/model";
-import { runAssistant } from "@/lib/assistant/run";
+import { runAssistant, type AssistantAnswer } from "@/lib/assistant/run";
 import { getMyBusinesses } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -13,7 +14,9 @@ import { createClient } from "@/lib/supabase/server";
 // only propose status changes; ./confirm carries one out after the user's click.
 //   POST /api/assistant
 //   { "businessId": "<uuid>", "messages": [{ "role": "user" | "assistant", "content": "..." }] }
-// Answers { reply, outcome, proposals, toolCalls } or { error, message }.
+// Answers { reply, outcome, proposals, toolCalls } or { error, message }. A reached usage
+// limit (src/lib/assistant/limits.ts) answers 429 with error "limit_user", "limit_ip",
+// "limit_business" or "limit_all".
 
 const HISTORY = 10; // only the last messages are sent to the model
 
@@ -45,8 +48,27 @@ export async function POST(request: NextRequest) {
   const model = getModel();
   if (!model) return fail(503, "not_configured", t.notConfigured);
 
+  let usageId: number;
   try {
-    const answer = await runAssistant(model, { supabase, business, proposals: [] }, history);
+    const reserved = await reserveUsage(business.id, auth.user.id, clientIp(request.headers));
+    if (!reserved.ok) {
+      const messages: Record<LimitHit, string> = {
+        LIMIT_USER: t.limitUser,
+        LIMIT_IP: t.limitIp,
+        LIMIT_BUSINESS: t.limitBusiness,
+        LIMIT_ALL: t.limitAll,
+      };
+      return fail(429, reserved.limit.toLowerCase(), messages[reserved.limit]);
+    }
+    usageId = reserved.usageId;
+  } catch (error) {
+    console.error("assistant usage", error);
+    return fail(502, "failed", t.failed);
+  }
+
+  let answer: AssistantAnswer | null = null;
+  try {
+    answer = await runAssistant(model, { supabase, business, proposals: [] }, history);
     const messages = { tool_limit: t.toolLimit, refused: t.refused, truncated: t.truncated } as const;
     return NextResponse.json({
       reply: answer.outcome === "answered" || answer.outcome === "proposed" ? answer.reply : messages[answer.outcome],
@@ -60,5 +82,7 @@ export async function POST(request: NextRequest) {
     }
     console.error("assistant failed", error instanceof Anthropic.APIError ? `${error.status} ${error.message}` : error);
     return fail(502, "failed", t.failed);
+  } finally {
+    await recordUsage(usageId, answer);
   }
 }

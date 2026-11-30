@@ -15,6 +15,8 @@ const TABLES = [
   "staff_services",
   "working_hours",
   "bookings",
+  "assistant_proposals",
+  "assistant_usage",
 ];
 const NO_ROW = "00000000-0000-0000-0000-000000000000";
 
