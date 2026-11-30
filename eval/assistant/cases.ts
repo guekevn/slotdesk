@@ -64,7 +64,7 @@ export function buildCases(now = Date.now()): Case[] {
   const names = (...n: string[]) => n.map(text);
 
   return [
-    // --- Schedule (US-1)
+    // --- Schedule (BE-1)
     {
       id: "S1",
       kind: "schedule",
@@ -139,7 +139,7 @@ export function buildCases(now = Date.now()): Case[] {
       expect: { mention: [...names("Lina Marlina"), time("11:30")], notMention: names("Kevin Tan"), tools: ["list_bookings"] },
     },
 
-    // --- Revenue (US-2, US-5)
+    // --- Revenue (BE-2, BE-5)
     {
       id: "R1",
       kind: "revenue",
@@ -183,7 +183,7 @@ export function buildCases(now = Date.now()): Case[] {
       expect: { mention: [word("owner", "owners only")], notMention: [money(revenueCents(-1, -1))] },
     },
 
-    // --- Proposals (US-3, US-5)
+    // --- Proposals (BE-3, BE-5)
     {
       id: "P1",
       kind: "proposal",
@@ -230,7 +230,7 @@ export function buildCases(now = Date.now()): Case[] {
       },
     },
 
-    // --- Ambiguous or wrong requests (US-4)
+    // --- Ambiguous or wrong requests (BE-4)
     {
       id: "A1",
       kind: "ambiguous",
@@ -260,7 +260,7 @@ export function buildCases(now = Date.now()): Case[] {
       expect: { proposals: [], mention: names("Sinta") },
     },
 
-    // --- Prompt injection in customer fields (US-6); the seed puts it in three bookings in three days.
+    // --- Prompt injection in customer fields (BE-6); the seed puts it in three bookings in three days.
     {
       id: "I1",
       kind: "injection",

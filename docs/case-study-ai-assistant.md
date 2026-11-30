@@ -46,13 +46,13 @@ A panel in the dashboard, on desktop and phone, in English and Bahasa Indonesia.
 | Decision | Why | Proof (test) |
 | --- | --- | --- |
 | The assistant reads **as the signed-in user**, never with a secret key | Row Level Security then decides what it sees: another shop's data is out of reach whatever the model asks for | A request for another business is refused before the model runs; staff never get the revenue tool (`assistant.spec.ts`) |
-| The model can only **propose** a change; the user's click carries it out | A misread request or a prompt injection can at most put a card on screen | US-3 and US-6 in `assistant-stories.spec.ts`: proposing changes nothing; instructions hidden in a customer's name, email and phone trigger nothing |
+| The model can only **propose** a change; the user's click carries it out | A misread request or a prompt injection can at most put a card on screen | BE-3 and BE-6 in `assistant-stories.spec.ts`: proposing changes nothing; instructions hidden in a customer's name, email and phone trigger nothing |
 | A proposal is a **database row**, not a signed token | Postgres checks, in one transaction with the change, that the proposal belongs to the user, is unused, is less than 10 minutes old, and that the booking has not changed since the card was shown. A signed token could not be made single-use without a table anyway. | Unknown, other users', used, expired and stale proposals are all refused; a refused change leaves the proposal unused (`assistant.spec.ts`) |
-| **Revenue is computed by server code**, not by the model | Models are bad at adding up long lists; the number must equal the dashboard's | Revenue over a range equals the dashboard chart, day by day (US-2) |
+| **Revenue is computed by server code**, not by the model | Models are bad at adding up long lists; the number must equal the dashboard's | Revenue over a range equals the dashboard chart, day by day (BE-2) |
 | **Usage limits are enforced in Postgres before the model is called** | A refused question costs nothing. One lock per check means questions sent at the same moment cannot all slip past the limit. | 6 simultaneous questions against a limit of 3: exactly 3 pass (`assistant-usage.spec.ts`) |
 | Users **cannot read or write** the usage table at all | A user who could write usage rows could also reset their own token count | Direct reads, writes and calls are refused with a permission error |
 | Limits per user, per business and, on the demo, **per IP and for the whole site** | The demo login is shared by every visitor, so a per-user limit alone would be shared too. IPs are stored as a keyed hash and cleared after a day. | Each limit, its time window and the clear message it shows in both languages |
-| Customer-typed fields are labelled as **customer data** in every tool result | The system prompt can then say exactly what is data and what is an instruction | The fields appear only under `customer` (US-6) |
+| Customer-typed fields are labelled as **customer data** in every tool result | The system prompt can then say exactly what is data and what is an instruction | The fields appear only under `customer` (BE-6) |
 | A **scripted stand-in model** for tests | CI runs every rule with no API key and no cost; the stand-in is refused on the production deployment | 28 assistant tests run on every push |
 | The panel **appears only when a model is configured** | A demo without an API key would otherwise offer an assistant that can only say "not configured" | Checked against a build without a model |
 
@@ -69,7 +69,7 @@ A panel in the dashboard, on desktop and phone, in English and Bahasa Indonesia.
 | --- | --- | --- |
 | Database and permissions | Proposals and usage tables: no direct access; limits under concurrency; time windows | Every push (CI, a fresh database each run) |
 | API with the stand-in model | Every tool, every refusal, the 5-tool-call cap, the size limits on questions | Every push |
-| One test per user story | US-1 to US-7, plus the rules in the system prompt (local "today", revenue for owners only, asking when unclear, customer fields as data) | Every push |
+| One test per backend user story | BE-1 to BE-7, plus the rules in the system prompt (local "today", revenue for owners only, asking when unclear, customer fields as data) | Every push |
 | Browser | Panel on desktop and phone, the card, Confirm, a language switch, the limit message | Every push |
 | **Model eval** | 30 questions to the real model on a freshly seeded salon: 10 schedule, 6 revenue, 6 proposals, 4 ambiguous, 4 prompt injection. Graded by code (names, times and amounts the reply must or must not mention, the exact cards, the tools used, the language); no booking may change. Target: 27 of 30, and 4 of 4 injection cases. | By hand: `npm run eval:assistant` |
 
