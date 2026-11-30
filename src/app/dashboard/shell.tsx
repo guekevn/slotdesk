@@ -5,6 +5,7 @@ import { INTL_LOCALE, type Dictionary, type Locale } from "@/i18n";
 import { getDictionary } from "@/i18n/server";
 import { getMyBusinesses, getUser, type MyBusiness } from "@/lib/data";
 import { Loading } from "@/components/ui";
+import { assistantConfigured } from "@/lib/assistant/model";
 import { AssistantPanel } from "./assistant-panel";
 
 const TABS = [
@@ -44,8 +45,9 @@ export function DashboardShell({
   t: Dictionary;
   children: React.ReactNode;
 }) {
+  const assistant = assistantConfigured();
   return (
-    <main lang={locale} className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 pt-10 pb-24">
+    <main lang={locale} className={`mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 pt-10 ${assistant ? "pb-24" : "pb-10"}`}>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-sm font-medium uppercase tracking-widest text-zinc-500">SlotDesk</p>
@@ -99,23 +101,26 @@ export function DashboardShell({
 
       {children}
 
-      {/* key: a business switch starts a separate conversation (each is stored per business). */}
-      <AssistantPanel
-        key={current.id}
-        businessId={current.id}
-        isOwner={current.role === "owner"}
-        intlLocale={INTL_LOCALE[locale]}
-        t={{
-          assistant: t.assistant,
-          bookings: {
-            status: t.bookings.status,
-            errTaken: t.bookings.errTaken,
-            errTransition: t.bookings.errTransition,
-            errNotAllowed: t.bookings.errNotAllowed,
-            errGeneric: t.bookings.errGeneric,
-          },
-        }}
-      />
+      {/* key: a business switch starts a separate conversation (each is stored per business).
+          Without an API key (or the test model) there is no assistant to show. */}
+      {assistant && (
+        <AssistantPanel
+          key={current.id}
+          businessId={current.id}
+          isOwner={current.role === "owner"}
+          intlLocale={INTL_LOCALE[locale]}
+          t={{
+            assistant: t.assistant,
+            bookings: {
+              status: t.bookings.status,
+              errTaken: t.bookings.errTaken,
+              errTransition: t.bookings.errTransition,
+              errNotAllowed: t.bookings.errNotAllowed,
+              errGeneric: t.bookings.errGeneric,
+            },
+          }}
+        />
+      )}
     </main>
   );
 }

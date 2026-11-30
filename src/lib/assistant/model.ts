@@ -37,6 +37,11 @@ export function getModel(): Model | null {
     });
 }
 
+/** Whether the assistant can answer here; without it the dashboard shows no assistant at all. */
+export function assistantConfigured() {
+  return fakeModelAllowed() || Boolean(process.env.ANTHROPIC_API_KEY);
+}
+
 /** The fake model is for tests only and is refused on the Vercel production deployment. */
 export function fakeModelAllowed() {
   return process.env.ASSISTANT_FAKE_MODEL === "1" && process.env.VERCEL_ENV !== "production";
