@@ -18,9 +18,29 @@ const MODEL = process.env.ASSISTANT_MODEL || "claude-opus-5-5";
 // low effort keeps short operational answers short.
 const MAX_TOKENS = 4096;
 
+/**
+ * An Anthropic-compatible gateway (for example OpenRouter: https://openrouter.ai/api),
+ * used instead of the Anthropic API when ASSISTANT_GATEWAY_URL and ASSISTANT_GATEWAY_KEY are
+ * set. The key is sent as "Authorization: Bearer"; Anthropic-only options (effort,
+ * server-side fallback) are left out, because a gateway or a non-Claude model may refuse them.
+ */
+function gateway() {
+  const baseURL = process.env.ASSISTANT_GATEWAY_URL;
+  const authToken = process.env.ASSISTANT_GATEWAY_KEY;
+  return baseURL && authToken ? { baseURL, authToken } : null;
+}
+
 /** The configured model, or null when the assistant is off (no key and no fake). */
 export function getModel(): Model | null {
   if (fakeModelAllowed()) return fakeModel;
+
+  const viaGateway = gateway();
+  if (viaGateway) {
+    const client = new Anthropic({ ...viaGateway, apiKey: null, maxRetries: 2, timeout: 60_000 });
+    return ({ system, tools, messages }) =>
+      client.beta.messages.create({ model: MODEL, max_tokens: MAX_TOKENS, system, tools, messages });
+  }
+
   if (!process.env.ANTHROPIC_API_KEY) return null;
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 60_000 });
   return ({ system, tools, messages }) =>
@@ -39,7 +59,7 @@ export function getModel(): Model | null {
 
 /** Whether the assistant can answer here; without it the dashboard shows no assistant at all. */
 export function assistantConfigured() {
-  return fakeModelAllowed() || Boolean(process.env.ANTHROPIC_API_KEY);
+  return fakeModelAllowed() || Boolean(gateway()) || Boolean(process.env.ANTHROPIC_API_KEY);
 }
 
 /** The fake model is for tests only and is refused on the Vercel production deployment. */
@@ -52,6 +72,7 @@ export function fakeModelAllowed() {
  *   {"fake_tool_calls": [{"name": "list_bookings", "input": {...}}], "fake_rounds": 1}
  * makes it call those tools (`fake_rounds` times, default 1); then it answers with the
  * tool results verbatim. Any other question gets "Fake answer: <question>".
+ * {"fake_error": "rate_limit" | "daily_quota"} throws the API error a gateway sends.
  */
 const fakeModel: Model = async ({ messages }) => {
   const usage = { input_tokens: 0, output_tokens: 0 };
@@ -66,11 +87,15 @@ const fakeModel: Model = async ({ messages }) => {
   const questionIndex = messages.findLastIndex((m) => m.role === "user" && typeof m.content === "string");
   const question = messages[questionIndex]?.content as string;
   const roundsDone = messages.slice(questionIndex).filter((m) => m.role === "assistant").length;
-  let script: { fake_tool_calls?: { name: string; input: unknown }[]; fake_rounds?: number } | null = null;
+  let script: { fake_tool_calls?: { name: string; input: unknown }[]; fake_rounds?: number; fake_error?: string } | null = null;
   try {
     script = JSON.parse(question);
   } catch {
     // An ordinary question.
+  }
+  if (script?.fake_error) {
+    const message = script.fake_error === "daily_quota" ? "Rate limit exceeded: free-models-per-day" : "Rate limit exceeded";
+    throw new Anthropic.RateLimitError(429, { type: "error", error: { type: "rate_limit_error", message } }, message, new Headers());
   }
   if (!script?.fake_tool_calls) return text(`Fake answer: ${question}`);
 

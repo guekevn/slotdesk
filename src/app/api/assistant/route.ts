@@ -77,6 +77,12 @@ export async function POST(request: NextRequest) {
       toolCalls: answer.toolCalls,
     });
   } catch (error) {
+    // A gateway's daily quota (OpenRouter's free models: "free-models-per-day") will not
+    // come back in a minute: say so, like the site's own daily limit.
+    if (error instanceof Anthropic.RateLimitError && /per[-_ ]day/i.test(error.message)) {
+      console.error("assistant gateway daily quota", error.message);
+      return fail(429, "limit_all", t.limitAll);
+    }
     if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.OverloadedError) {
       return fail(503, "busy", t.busy);
     }

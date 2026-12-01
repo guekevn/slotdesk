@@ -4,11 +4,15 @@
 ([live demo](https://slotdesk-beta.vercel.app), [README](../README.md)). Portfolio project,
 built and tested end to end; not a client engagement.
 
-**Status (30 November 2026):** built, tested and released to the demo's code base. It is
-hidden on the demo until the eval with the real model has run (see [What is left](#what-is-left)).
-Every result below comes from automated tests with a scripted stand-in model, which proves
-what the server, the tools and the database guarantee. It does not yet show how well
-Claude itself answers.
+**Status (1 December 2026):** built, tested and released to the demo's code base. The
+model is **NVIDIA Nemotron 3 Ultra, free, through OpenRouter**. It is hidden on the demo until
+the model is switched on there (see [What is left](#what-is-left)).
+
+The guarantees below come from automated tests with a scripted stand-in model, which prove
+what the server, the tools and the database enforce whatever the model does. With the real
+model, five questions asked by hand in the panel worked after three prompt fixes, and one
+eval case passed. The full 30-question eval has not run yet: the free tier allows
+50 model requests a day.
 
 ## The problem
 
@@ -53,7 +57,8 @@ A panel in the dashboard, on desktop and phone, in English and Bahasa Indonesia.
 | Users **cannot read or write** the usage table at all | A user who could write usage rows could also reset their own token count | Direct reads, writes and calls are refused with a permission error |
 | Limits per user, per business and, on the demo, **per IP and for the whole site** | The demo login is shared by every visitor, so a per-user limit alone would be shared too. IPs are stored as a keyed hash and cleared after a day. | Each limit, its time window and the clear message it shows in both languages |
 | Customer-typed fields are labelled as **customer data** in every tool result | The system prompt can then say exactly what is data and what is an instruction | The fields appear only under `customer` (BE-6) |
-| A **scripted stand-in model** for tests | CI runs every rule with no API key and no cost; the stand-in is refused on the production deployment | 28 assistant tests run on every push |
+| A **free model through a gateway** | A portfolio demo should cost nothing to run. OpenRouter offers an Anthropic-compatible API, so the code keeps the Anthropic SDK and switches to Claude with environment variables alone. | One eval case and five hand-asked questions on NVIDIA Nemotron 3 Ultra, $0 |
+| A **scripted stand-in model** for tests | CI runs every rule with no API key and no cost; the stand-in is refused on the production deployment | 30 assistant tests run on every push |
 | The panel **appears only when a model is configured** | A demo without an API key would otherwise offer an assistant that can only say "not configured" | Checked against a build without a model |
 
 ## Found by testing
@@ -62,6 +67,9 @@ A panel in the dashboard, on desktop and phone, in English and Bahasa Indonesia.
 | --- | --- | --- |
 | When the model proposed two changes in one answer, the two cards could appear in the wrong order: they were stored in the order the database calls finished, not the order the model made them. The reply ("first..., then...") would then not match the cards. | Writing one test per user story | Cards are collected after the calls finish, in the model's order; the test repeats it |
 | A first plan signed each proposal as an HMAC token. A token for "cancel this booking" would have stayed valid after the booking was restored, so it could cancel it a second time. | Design review before writing the code | Proposals became single-use rows checked in the same transaction as the change |
+| The model answered with markdown tables, which the panel showed as raw `\|` characters, and showed booking ids (long UUIDs) to the owner | Asking real questions in the panel on the local server | The system prompt asks for one line per booking, no tables, headings or italics, and names instead of ids; a test pins the rule |
+| After an Indonesian question, the model answered the next English question in Indonesian | Same | The prompt now says to follow the language of the last message, even after a switch |
+| When the free model's daily quota ran out, the panel said "busy, try again in a minute", which could never be true | Running the eval until the quota was used up | A daily quota now answers "the demo assistant has reached its daily limit, come back tomorrow"; the stand-in model can raise both errors, so CI tests both messages |
 
 ## How it is tested
 
@@ -78,10 +86,11 @@ know" scores 0/30, and an API error counts as an error, not as a wrong answer.
 
 ## What is left
 
-1. **Run the eval** on Claude Opus 5.5 (the default), then on the cheaper Sonnet 5.5 and
-   Haiku 5.5, and keep the cheapest model that meets the target. A 3-question pilot
-   measures the real cost first.
-2. **Turn it on in the demo** by setting the API key and the chosen model on Vercel; the
+1. **Run the full eval** on Nemotron when the daily quota allows it (a run takes about
+   70-90 model requests; buying 10 OpenRouter credits raises the free quota to 1,000 a
+   day). If it misses the target, compare a paid model such as Claude Haiku 5.5 through
+   the same gateway.
+2. **Turn it on in the demo** by setting the gateway URL, key and model on Vercel; the
    panel then appears with no code change.
 3. Set the token limits from the eval's measured usage (they are provisional now).
 
@@ -90,5 +99,5 @@ The full spec, with every rule and limit: [docs/ai-assistant.md](ai-assistant.md
 ## Stack
 
 Next.js 16 (App Router, route handlers) · TypeScript · Supabase (Postgres, Row Level
-Security, RPC functions) · Anthropic SDK with tool use · zod · Playwright · GitHub Actions ·
-Vercel.
+Security, RPC functions) · Anthropic SDK with tool use, through OpenRouter (NVIDIA Nemotron 3
+Ultra, free) · zod · Playwright · GitHub Actions · Vercel.

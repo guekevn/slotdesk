@@ -89,9 +89,11 @@ single-use, belongs to one user, expires after 10 minutes, and is refused if the
 changed in the meantime. Usage limits per user, per business and, on the demo, per visitor are
 enforced in Postgres before the model is called.
 
-It is built and covered by 28 tests against a scripted stand-in model. A 30-question eval for
-the real model (prompt injection included) is ready to run; until it has run, the panel stays
-hidden on the demo. Case study: [docs/case-study-ai-assistant.md](docs/case-study-ai-assistant.md).
+The model is NVIDIA Nemotron 3 Ultra (free) through OpenRouter's Anthropic-compatible API, so
+the demo costs nothing to run; the same code calls Claude directly when given an Anthropic key.
+It is covered by 30 tests against a scripted stand-in model, and a 30-question eval for the real
+model (prompt injection included) is ready to run. The panel stays hidden on the demo until the
+model is switched on there. Case study: [docs/case-study-ai-assistant.md](docs/case-study-ai-assistant.md).
 
 ## Key decisions
 | Decision | Why | Proof |
@@ -118,9 +120,9 @@ hidden on the demo. Case study: [docs/case-study-ai-assistant.md](docs/case-stud
 
 ## How it is built and checked
 - **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, Auth, RLS) ·
-  Stripe Checkout · Cloudflare Turnstile · Claude API (Anthropic SDK, tool use) · MCP (Model Context Protocol) ·
+  Stripe Checkout · Cloudflare Turnstile · Anthropic SDK (tool use) via OpenRouter · MCP (Model Context Protocol) ·
   Playwright · GitHub Actions · Vercel.
-- **73 end-to-end tests in 23 Playwright specs,** against a real database: browser flows, database
+- **75 end-to-end tests in 23 Playwright specs,** against a real database: browser flows, database
   security, payments with real Stripe Checkout in test mode, the MCP server driven like Claude drives it,
   and the dashboard assistant against a scripted model.
 - **CI on every push:** lint, type check, build, all migrations on a fresh database, Supabase
@@ -145,5 +147,5 @@ hidden on the demo. Case study: [docs/case-study-ai-assistant.md](docs/case-stud
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no output |
 | `npm run build` | Production build |
-| `npm run eval:assistant` | The assistant's 30-question eval against the real model (needs `ANTHROPIC_API_KEY`; costs money). `ASSISTANT_EVAL_MODE=oracle`, `null` or `error` runs the free self-checks. |
+| `npm run eval:assistant` | The assistant's 30-question eval against the real model (needs the gateway variables or `ANTHROPIC_API_KEY`; free on Nemotron, but a run takes about 70-90 model requests). `ASSISTANT_EVAL_MODE=oracle`, `null` or `error` runs the free self-checks. |
 | `npm run test:e2e` | Playwright tests (starts the app itself). Tests that need Supabase skip without real credentials. Set `E2E_PORT` if port 3000 is busy. Each full run signs up about 30 test users. Supabase limits sign-ups and sign-ins per IP, so raise "Rate limits" in Supabase Auth for a dev project, or run spec files separately. |

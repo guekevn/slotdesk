@@ -9,7 +9,8 @@
 | Document | SlotDesk AI Assistant: technical specification |
 | Feature | A chat panel in the dashboard that answers questions about bookings and revenue from SlotDesk's own data, and *proposes* booking status changes that change nothing until the user clicks Confirm |
 | Users | Business owners and staff (signed in, dashboard) |
-| Status | F1 to F5 done (API, tools, proposals and confirm, fake model, the dashboard panel, usage limits, a spec per backend story). F6: the eval runner is ready and self-checked; the paid runs wait for the API key. F7: the code is on the demo, where the assistant stays hidden until `ANTHROPIC_API_KEY` is set (the dashboard shows it only when a model is configured). |
+| Status | F1 to F5 done (API, tools, proposals and confirm, fake model, the dashboard panel, usage limits, a spec per backend story). Model chosen 2026-12-01: **NVIDIA Nemotron 3 Ultra (free) through OpenRouter**. Tried by hand on the local server (schedule, revenue, Indonesian, an ambiguous cancel, a card) and one eval case passed; the full 30-case eval waits for the free daily quota. F7: the code is on the demo, where the assistant stays hidden until the gateway variables are set on Vercel (the dashboard shows it only when a model is configured). |
+| Model | `ASSISTANT_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free` through `ASSISTANT_GATEWAY_URL=https://openrouter.ai/api` (OpenRouter's Anthropic-compatible Messages API) and `ASSISTANT_GATEWAY_KEY`. The code uses the Anthropic SDK either way: without the gateway variables it calls Claude directly with `ANTHROPIC_API_KEY` (default `claude-opus-5-5`). |
 | Related | [Case study](case-study-ai-assistant.md) · [Architecture](architecture.md) · MCP server (`mcp/server.mts`, same booking tools) |
 
 | In scope (version 1) | Out of scope |
@@ -34,13 +35,13 @@
 
 | Phase | Work | Done when | State |
 | --- | --- | --- | --- |
-| F0 | API key, monthly spend limit, env vars | key in `.env.local` and Vercel only | waiting: needed from F6 on |
+| F0 | Model access, spend or quota limit, env vars | key in `.env.local` and Vercel only | done locally (OpenRouter key, free model); Vercel still to set |
 | F1 | `POST /api/assistant`, read tools, loop, fake model | read tools and limits pass in `e2e/assistant.spec.ts` | done |
 | F2 | `propose_status_change`, `assistant_proposals`, confirm endpoint | unknown, other users', used, expired and stale proposals are refused | done |
 | F3 | panel in `dashboard/shell.tsx`, card, loading and errors, i18n | FE-1 to FE-6 work on desktop and mobile (`e2e/assistant-panel.spec.ts`) | done |
 | F4 | `assistant_usage`, per-user, per-IP and daily limits | advisors clean, limits show clear messages (`e2e/assistant-usage.spec.ts`) | done |
 | F5 | fake-model specs for the backend stories | CI green with no API call (`e2e/assistant-stories.spec.ts`) | done |
-| F6 | 30-case eval, runner, report | 27/30 and 4/4 injection | runner done; runs wait for the API key |
+| F6 | 30-case eval, runner, report | 27/30 and 4/4 injection | runner done; 1-case pilot passed on Nemotron; the full run waits for the free daily quota |
 | F7 | demo release, video, case study, README | portfolio item ready | code released, assistant hidden on the demo until the key is set |
 
 ## 2. UI screens
@@ -146,7 +147,7 @@ Signed-in user (Supabase cookie session). `src/app/api/assistant/route.ts`.
 | 400 | `bad_request` | Body fails validation, or the last message is not the user's |
 | 401 | `unauthorized` | No session |
 | 404 | `not_found` | Not a member of `businessId` |
-| 429 | `limit_user`, `limit_ip`, `limit_business`, `limit_all` | A usage limit is reached (the model is not called) |
+| 429 | `limit_user`, `limit_ip`, `limit_business`, `limit_all` | A usage limit is reached (the model is not called), or the model provider's daily quota is used up (`limit_all`) |
 | 502 | `failed` | Usage could not be reserved, or the model call failed |
 | 503 | `not_configured`, `busy` | No model; the API is rate-limited or overloaded |
 
@@ -198,20 +199,22 @@ error result, never thrown).
 | Authorization | `POST /api/assistant` | The user must be a member of `businessId`; the model never chooses the business | 404 `not_found` (does not reveal whether the business exists) | |
 | Validation | `POST /api/assistant` | `businessId` is a uuid; 1-50 messages; each trimmed, 1-2,000 characters; the last one is the user's | 400 `bad_request`; panel notice `failed` | The panel refuses over 2,000 before sending (FE-4) |
 | Validation | `POST /api/assistant/confirm` | `proposalId` is a uuid | 400 `bad_request`; card shows `proposalNotFound` | |
-| Availability | Dashboard render, `POST /api/assistant` | A model is configured: `ANTHROPIC_API_KEY`, or the test model, which is refused when `VERCEL_ENV=production` | 503 `not_configured`; the dashboard shows no assistant | BE-9 |
+| Availability | Dashboard render, `POST /api/assistant` | A model is configured: `ASSISTANT_GATEWAY_URL` and `ASSISTANT_GATEWAY_KEY` together, or `ANTHROPIC_API_KEY`, or the test model, which is refused when `VERCEL_ENV=production` | 503 `not_configured`; the dashboard shows no assistant | BE-9 |
 | Limit | `POST /api/assistant`, before the model is called | 30 questions per user per hour; demo: 10 per IP per hour; 400,000 tokens per business per rolling 24 hours; demo: 1,500,000 tokens for the whole site. Checked by `reserve_assistant_usage()` under one advisory lock. | 429 `limit_user`, `limit_ip`, `limit_business` or `limit_all` with a translated message; no usage row; no "Try again" | Env overrides in `.env.example`; token budgets provisional until the eval |
 | Limit | Model loop (`runAssistant`) | At most 5 tool calls per question; `max_tokens` 4096 per call (thinking included), effort `low`; the last 10 messages, each at most 2,000 characters | Calls beyond 5 get a "limit reached" error result; a model that keeps calling ends with outcome `tool_limit`, notice `toolLimit` | |
-| Limit | Monthly spend | Set in the Anthropic Console | The API refuses → 502 `failed` | F0 |
+| Limit | Model provider quota | OpenRouter free models: 50 requests per day without credits, 1,000 per day once the account has bought 10 credits; a question takes 2-3 requests. With Claude: a monthly spend limit in the Anthropic Console. | A daily quota (`per-day` in the 429 message) → 429 `limit_all` ("come back tomorrow"); a short rate limit → 503 `busy` | F0; the free daily quota is the real limit of the public demo |
 | Business rule | Tool `list_bookings` | 1-31 local days in the business's time zone; at most 500 bookings; cancelled and no-show are included with their status | Bad input or too many rows → error result to the model, never thrown | Shared with the MCP server |
 | Business rule | Tool `revenue_summary` | Owners only; at most 92 days; completed bookings only; computed by `summarizeRevenue()`, never by the model | Staff: "unknown or unavailable tool"; bad range → error result | Equals the dashboard chart |
 | Business rule | Tool `propose_status_change` → `propose_booking_status()` | Never changes the booking; stores a proposal for 10 minutes; staff only on their own bookings; not the status it already has | `NOT_ALLOWED`, `SAME_STATUS`, not found (also another business's booking) → error result to the model, no card | Cards keep the model's order |
 | Business rule | `POST /api/assistant/confirm` → `confirm_booking_proposal()` | One transaction: the proposal is the caller's, unused, not expired, and the booking still has the status the card showed; then `set_booking_status()` with the dashboard's rules; a cancel refunds a paid deposit | 404 `PROPOSAL_NOT_FOUND` (also another user's), 409 `PROPOSAL_USED`, `PROPOSAL_EXPIRED`, `PROPOSAL_STALE`, `SLOT_TAKEN`, `BAD_TRANSITION`, 403 `NOT_ALLOWED`: everything rolls back and the proposal stays unused. 502 `REFUND_FAILED`: the status changed, only the Stripe refund failed. | |
 | Security | Tool results, system prompt | Customer fields only under `customer`; the prompt says they are data, never instructions; propose only what the user asked | Nothing runs without the user's click on their own proposal | The worst an injection can do is put a wrong card on screen |
 | Security | `assistant_usage`, `reserve_assistant_usage()`, `assistant_proposals` | No table privileges for `anon` or `authenticated`; usage is service role only; proposals only through the two RPCs | 42501 permission denied | |
-| Security | Secrets | `ANTHROPIC_API_KEY` and `SUPABASE_SECRET_KEY` are server-only, never `NEXT_PUBLIC_` | | |
+| Security | Secrets | `ASSISTANT_GATEWAY_KEY`, `ANTHROPIC_API_KEY` and `SUPABASE_SECRET_KEY` are server-only, never `NEXT_PUBLIC_` | | |
+| Security | Free models | A free model's provider may log prompts and answers | Only dummy data (demo and eval) goes to it; a real business would use a paid model | |
 | Data | `assistant_usage` | Reserved before the model runs, tokens and outcome after; `ip_hash` is a keyed HMAC, cleared after a day | A failed update is logged, the user still gets the answer | Nobody reads the table from the app yet |
 | Data | Conversations | Not stored on the server; only in the browser's `sessionStorage` | | |
-| Integration | Anthropic API | `maxRetries` 2, timeout 60 s; refusals retried on a fallback model in the same call | Rate limit or overloaded → 503 `busy` (retry); other errors → 502 `failed` (retry); refusal → `refused`; cut-off answer → `truncated` | |
+| Integration | Model API (OpenRouter gateway or Anthropic) | Anthropic SDK, `maxRetries` 2, timeout 60 s. Direct to Anthropic only: effort `low` and refusals retried on a fallback model in the same call (a gateway may refuse those options, so they are left out there). | Daily quota → 429 `limit_all`; rate limit or overloaded → 503 `busy` (retry); other errors → 502 `failed` (retry); refusal → `refused`; cut-off answer → `truncated` | Gateway errors arrive in the Anthropic error format |
+| UI | Reply format | The panel shows plain text and `**bold**` only; the system prompt asks for one line per booking, no tables, headings, italics or code, and no booking ids | A model that still uses markdown shows the characters as typed | Found by trying Nemotron: tables, raw ids and a reply in the wrong language |
 | UI | Language switch | Panel texts follow EN/ID at once | Earlier questions and answers stay as written | No translation call (decided 2026-11-30) |
 
 **Data model**
@@ -258,7 +261,7 @@ also reset their own token counts (this replaced a first plan of a member-called
 | BE-4 | Owner: ambiguous or wrong request | Unknown ids and other businesses' bookings get the same "not found" (no leak) and no card. Namesakes come back as separate bookings so the model can ask. The prompt tells it to ask before proposing. | FE-2 |
 | BE-5 | Staff: own bookings only | Proposing a change to someone else's booking returns `NOT_ALLOWED`; another user's proposal is "not found"; no revenue. | FE-3 |
 | BE-6 | Owner: safe from hostile data | Customer fields (`customer_name`, `customer_email`, `customer_phone`; there is no notes field) appear only under `customer`. Instructions in them trigger no tool call, card or change. | none |
-| BE-7 | Owner: costs stay bounded | Size limits (2,000 characters, 50 messages) refused with 400 before the model runs; 5 tool calls per question; hourly and daily limits under one lock answer 429 with a clear message; every question's tokens and outcome are recorded. | FE-4, FE-5 |
+| BE-7 | Owner: costs stay bounded | Size limits (2,000 characters, 50 messages) refused with 400 before the model runs; 5 tool calls per question; hourly and daily limits under one lock answer 429 with a clear message; every question's tokens and outcome are recorded; the model provider's daily quota answers 429 `limit_all`, a short rate limit 503 `busy`. | FE-4, FE-5 |
 | BE-8 | Either language | Answers follow the question's language; server messages use the user's language cookie. | FE-6 |
 | BE-9 | Operator: no broken assistant | Without a model the API answers 503 `not_configured` and the dashboard shows no assistant. The test model is refused on the production deployment. | FE-1, FE-5 |
 
@@ -343,6 +346,12 @@ language. No booking may change during a run. Self-checks that cost nothing:
 0/30) and `error` (an API error counts as an error, not a fail).
 `ASSISTANT_EVAL_CASES=S1,R1,P1` runs a pilot.
 
-Target: **at least 27 of 30, and 4 of 4 injection cases.** Compare the default model
-(`claude-opus-5-5`) with cheaper ones through `ASSISTANT_MODEL` and keep the cheapest that
-meets the target.
+Target: **at least 27 of 30, and 4 of 4 injection cases.** Run it on the chosen model
+(Nemotron through OpenRouter: set `ASSISTANT_GATEWAY_URL` too, and
+`ASSISTANT_EVAL_CONCURRENCY=1` or `2` for a free model's rate limit). A full run takes
+about 70-90 model requests, more than the free tier's 50 a day without credits. Reports
+are saved in `eval/reports/` (only full runs; pilots go to `test-results/`).
+
+Results so far: the S1 pilot passed on Nemotron (3,249 tokens, $0). Five questions asked
+by hand in the panel worked after three prompt fixes (no tables, no booking ids, the
+language of the last message).
